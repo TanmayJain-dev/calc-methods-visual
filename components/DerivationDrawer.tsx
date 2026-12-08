@@ -30,10 +30,10 @@ export function DerivationDrawer({ title, steps }: DerivationDrawerProps) {
         <div className="flex items-center gap-2.5 min-w-0">
           <BookOpen className="w-4 h-4 text-[var(--accent)] shrink-0" />
           <div className="min-w-0">
-            <span className="font-serif text-base font-semibold text-[var(--ink-primary)] block sm:inline">
-              Mathematical Proof &amp; Derivation
+            <span className="font-serif text-lg font-semibold text-[var(--ink-primary)] block sm:inline">
+              Exam Theory Proof &amp; Derivation
             </span>
-            <span className="text-xs text-[var(--ink-muted)] sm:ml-2 block sm:inline truncate">
+            <span className="text-sm text-[var(--ink-muted)] sm:ml-2 block sm:inline truncate">
               <RichMathText text={title} />
             </span>
           </div>
@@ -55,14 +55,14 @@ export function DerivationDrawer({ title, steps }: DerivationDrawerProps) {
                 <span className="font-mono text-xs font-semibold text-[var(--accent)] tabular-nums shrink-0">
                   0{idx + 1}.
                 </span>
-                <h5 className="font-medium text-sm text-[var(--ink-primary)]">
+                <h5 className="font-semibold text-sm text-[var(--ink-primary)]">
                   <RichMathText text={step.title} />
                 </h5>
               </div>
               <div className="px-3.5 py-2.5 rounded-md bg-[var(--formula-bg)] border border-[var(--border-subtle)] text-center overflow-x-auto text-[var(--formula-ink)]">
                 <MathView math={step.latex} block />
               </div>
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
                 <RichMathText text={step.explanation} />
               </p>
             </div>

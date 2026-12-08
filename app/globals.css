@@ -2,18 +2,18 @@
 
 :root,
 [data-theme="light"] {
-  --bg-workspace: #F7F5EE;
-  --bg-surface: #FAF8F3;
-  --bg-elevated: #FFFFFF;
-  --bg-subtle: #F1EDE2;
-  --border-main: #D5CFC0;
-  --border-subtle: #E6E1D4;
+  --bg-workspace: #F8F6F0;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FDFCF9;
+  --bg-subtle: #EFECE3;
+  --border-main: #D2CCC0;
+  --border-subtle: #E6E1D6;
 
-  --ink-primary: #161A20;
-  --ink-secondary: #47505E;
-  --ink-muted: #6A7280;
+  --ink-primary: #14181F;
+  --ink-secondary: #374151;
+  --ink-muted: #525B69;
 
-  /* Inset chalkboard plot stays dark in Light mode for razor-sharp curves */
+  /* Inset dark plot canvas keeps colored mathematical curves razor-sharp */
   --plot-bg: #0E131B;
   --plot-header: #0B1018;
   --plot-border: #1E293B;
@@ -22,37 +22,37 @@
   --accent: #C2410C;
   --accent-hover: #9A3412;
   --accent-ink: #FFFFFF;
-  --accent-soft: rgba(194, 65, 12, 0.08);
-  --accent-border: rgba(194, 65, 12, 0.45);
+  --accent-soft: rgba(194, 65, 12, 0.09);
+  --accent-border: rgba(194, 65, 12, 0.40);
 
   --converged: #0F766E;
-  --converged-soft: rgba(15, 118, 110, 0.08);
-  --converged-border: rgba(15, 118, 110, 0.28);
+  --converged-soft: rgba(15, 118, 110, 0.09);
+  --converged-border: rgba(15, 118, 110, 0.30);
 
   --danger: #B91C1C;
-  --danger-soft: rgba(185, 28, 28, 0.06);
-  --danger-border: rgba(185, 28, 28, 0.25);
+  --danger-soft: rgba(185, 28, 28, 0.07);
+  --danger-border: rgba(185, 28, 28, 0.28);
 
   --fn-sky: #0369A1;
   --vec-amber: #C2410C;
   --root-emerald: #0F766E;
 
-  --formula-bg: #FFFFFF;
-  --formula-ink: #161A20;
+  --formula-bg: #FAF9F6;
+  --formula-ink: #14181F;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
   --bg-workspace: #090D14;
-  --bg-surface: #0E141E;
-  --bg-elevated: #131B28;
-  --bg-subtle: #0B1018;
-  --border-main: #1E293B;
-  --border-subtle: #162032;
+  --bg-surface: #0F1622;
+  --bg-elevated: #151F2E;
+  --bg-subtle: #111827;
+  --border-main: #253349;
+  --border-subtle: #1B273A;
 
-  --ink-primary: #F1F5F9;
-  --ink-secondary: #94A3B8;
-  --ink-muted: #64748B;
+  --ink-primary: #F8FAFC;
+  --ink-secondary: #CBD5E1;
+  --ink-muted: #94A3B8;
 
   --plot-bg: #090D14;
   --plot-header: #0C121C;
@@ -61,22 +61,22 @@
   --accent: #FB923C;
   --accent-hover: #EA580C;
   --accent-ink: #090D14;
-  --accent-soft: rgba(251, 146, 60, 0.12);
+  --accent-soft: rgba(251, 146, 60, 0.14);
   --accent-border: rgba(251, 146, 60, 0.45);
 
   --converged: #34D399;
-  --converged-soft: rgba(52, 211, 153, 0.10);
-  --converged-border: rgba(52, 211, 153, 0.28);
+  --converged-soft: rgba(52, 211, 153, 0.12);
+  --converged-border: rgba(52, 211, 153, 0.30);
 
   --danger: #F87171;
-  --danger-soft: rgba(248, 113, 113, 0.08);
-  --danger-border: rgba(248, 113, 113, 0.28);
+  --danger-soft: rgba(248, 113, 113, 0.10);
+  --danger-border: rgba(248, 113, 113, 0.30);
 
   --fn-sky: #38BDF8;
   --vec-amber: #FB923C;
   --root-emerald: #34D399;
 
-  --formula-bg: #090D14;
+  --formula-bg: #0B1018;
   --formula-ink: #38BDF8;
   color-scheme: dark;
 }
@@ -98,6 +98,8 @@ body {
   background-color: var(--bg-workspace);
   color: var(--ink-primary);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
   transition: background-color 180ms ease, color 180ms ease;
 }
 
@@ -108,15 +110,15 @@ body {
 
 /* KaTeX theme-aware legibility */
 .katex {
-  font-size: 1.04em;
+  font-size: 1.05em;
   color: inherit;
 }
 
 .katex-display {
-  margin: 0.25rem 0;
+  margin: 0.35rem 0;
 }
 
-/* Subtle custom scrollbars matching active studio theme */
+/* Subtle custom scrollbars matching active theme */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -133,4 +135,11 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--ink-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

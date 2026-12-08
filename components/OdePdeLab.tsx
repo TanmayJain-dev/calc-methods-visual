@@ -7,17 +7,17 @@ import { MathView } from './MathView';
 
 interface OdePdeLabProps {
   mode: 'ode' | 'pde';
+  topicId?: string;
   defaultExpr?: string;
 }
 
-export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
-  // ODE State
+export function OdePdeLab({ mode, topicId, defaultExpr = 'x + y' }: OdePdeLabProps) {
   const [odeExpr, setOdeExpr] = useState<string>(defaultExpr);
   const [stepH, setStepH] = useState<number>(0.2);
   const [y0, setY0] = useState<number>(1.0);
+  const [showMultiStep, setShowMultiStep] = useState<boolean>(topicId === 'predictor-corrector');
   const odeCanvasRef = useRef<HTMLCanvasElement>(null);
 
-  // PDE State
   const [pdeType, setPdeType] = useState<'heat' | 'wave' | 'laplace'>('heat');
   const [pdeRunning, setPdeRunning] = useState<boolean>(false);
   const [heatR, setHeatR] = useState<number>(0.4);
@@ -26,7 +26,8 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
 
   useEffect(() => {
     setOdeExpr(defaultExpr);
-  }, [defaultExpr]);
+    setShowMultiStep(topicId === 'predictor-corrector');
+  }, [defaultExpr, topicId]);
 
   const parsedODE = useMemo(() => parseODEFunction(odeExpr), [odeExpr]);
   const odeTrajectory = useMemo(
@@ -34,7 +35,6 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
     [mode, parsedODE, y0, stepH]
   );
 
-  // PDE animation ticker
   useEffect(() => {
     if (!pdeRunning || mode !== 'pde') return;
     const timer = setInterval(() => {
@@ -43,7 +43,6 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
     return () => clearInterval(timer);
   }, [pdeRunning, mode]);
 
-  // Draw ODE Slope Field + Euler vs Heun vs RK4
   useEffect(() => {
     if (mode !== 'ode') return;
     const canvas = odeCanvasRef.current;
@@ -64,14 +63,15 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
 
     const xMin = -0.2;
     const xMax = Math.max(2.2, stepH * 10.5);
-    const allY = odeTrajectory.flatMap((p) => [p.yEuler, p.yHeun, p.yRK4]).filter((v) => Math.abs(v) < 50);
+    const allY = odeTrajectory
+      .flatMap((p) => [p.yEuler, p.yHeun, p.yRK4, p.yABM])
+      .filter((v) => Math.abs(v) < 50);
     const yMin = Math.min(-1, ...(allY.length ? allY : [0])) - 0.8;
     const yMax = Math.max(3, ...(allY.length ? allY : [2])) + 0.8;
 
     const mapX = (x: number) => ((x - xMin) / (xMax - xMin)) * w;
     const mapY = (y: number) => ((yMax - y) / (yMax - yMin)) * h;
 
-    // Axes
     ctx.strokeStyle = '#334155';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -81,7 +81,6 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
     ctx.lineTo(mapX(0), h);
     ctx.stroke();
 
-    // Slope field arrows
     if (parsedODE.valid) {
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
       ctx.lineWidth = 1;
@@ -103,7 +102,11 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
       }
     }
 
-    const drawSeries = (key: 'yEuler' | 'yHeun' | 'yRK4', color: string, dash: number[] = []) => {
+    const drawSeries = (
+      key: 'yEuler' | 'yHeun' | 'yRK4' | 'yABM' | 'yMilne',
+      color: string,
+      dash: number[] = []
+    ) => {
       if (odeTrajectory.length === 0) return;
       ctx.strokeStyle = color;
       ctx.lineWidth = 2.4;
@@ -131,11 +134,13 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
     drawSeries('yEuler', '#FB923C', [5, 4]);
     drawSeries('yHeun', '#38BDF8');
     drawSeries('yRK4', '#34D399');
+    if (showMultiStep) {
+      drawSeries('yABM', '#E879F9', [2, 3]);
+    }
 
     ctx.restore();
-  }, [mode, parsedODE, odeTrajectory, stepH]);
+  }, [mode, parsedODE, odeTrajectory, stepH, showMultiStep]);
 
-  // Draw PDE Interactive Visualizer (Heat / Wave / Laplace)
   useEffect(() => {
     if (mode !== 'pde') return;
     const canvas = pdeCanvasRef.current;
@@ -155,7 +160,6 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
     ctx.fillRect(0, 0, w, h);
 
     if (pdeType === 'heat') {
-      // 1D Explicit Heat Equation u_t = alpha * u_xx
       const N = 24;
       let u = Array.from({ length: N }, (_, i) =>
         i === 0 || i === N - 1 ? 0 : Math.sin((Math.PI * i) / (N - 1))
@@ -169,7 +173,6 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
         u = next;
       }
 
-      // Draw temperature curve + color bar
       const pad = 40;
       ctx.strokeStyle = heatR > 0.5 ? '#F87171' : '#FB923C';
       ctx.lineWidth = 2.6;
@@ -193,7 +196,6 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
         26
       );
     } else if (pdeType === 'wave') {
-      // 1D Standing Wave u(x,t) = sin(pi*x)*cos(omega*t)
       const pad = 40;
       const t = pdeTick * 0.14;
       ctx.strokeStyle = '#38BDF8';
@@ -201,7 +203,9 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
       ctx.beginPath();
       for (let i = 0; i <= 120; i++) {
         const frac = i / 120;
-        const val = Math.sin(Math.PI * frac) * Math.cos(t) + 0.35 * Math.sin(2 * Math.PI * frac) * Math.cos(2 * t);
+        const val =
+          Math.sin(Math.PI * frac) * Math.cos(t) +
+          0.35 * Math.sin(2 * Math.PI * frac) * Math.cos(2 * t);
         const px = pad + frac * (w - 2 * pad);
         const py = h / 2 - val * 95;
         if (i === 0) ctx.moveTo(px, py);
@@ -210,15 +214,14 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
       ctx.stroke();
       ctx.fillStyle = '#38BDF8';
       ctx.font = '12px monospace';
-      ctx.fillText(`Hyperbolic Wave Equation u_tt = c² u_xx  |  CFL λ ≤ 1.0  |  t = ${t.toFixed(2)}`, 18, 26);
+      ctx.fillText(`Wave Equation u_tt = c² u_xx  |  CFL λ ≤ 1.0  |  t = ${t.toFixed(2)}`, 18, 26);
     } else {
-      // 2D Elliptic Laplace Plate (Liebmann 5-point relaxation)
       const G = 12;
       const grid: number[][] = Array.from({ length: G }, (_, r) =>
         Array.from({ length: G }, (_, c) => {
-          if (r === 0) return 100; // Top hot
-          if (r === G - 1) return 0; // Bottom cold
-          if (c === 0 || c === G - 1) return 50; // Sides 50
+          if (r === 0) return 100;
+          if (r === G - 1) return 0;
+          if (c === 0 || c === G - 1) return 50;
           return 25;
         })
       );
@@ -247,7 +250,11 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
       }
       ctx.fillStyle = '#34D399';
       ctx.font = '12px monospace';
-      ctx.fillText(`Elliptic Laplace 5-Point Relaxation  |  Top 100°, Sides 50°, Bottom 0°  |  Iter ${iters}`, 18, 24);
+      ctx.fillText(
+        `Laplace 5-Point Relaxation  |  Top 100°, Sides 50°, Bottom 0°  |  Iter ${iters}`,
+        18,
+        24
+      );
     }
 
     ctx.restore();
@@ -259,9 +266,9 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
         <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
-              Interactive Finite-Difference PDE Simulator
+              Interactive PDE Grid Simulator
             </h3>
-            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+            <p className="text-sm text-[var(--ink-secondary)] mt-0.5">
               Compare Parabolic (Heat), Hyperbolic (Wave), and Elliptic (Laplace) meshes live.
             </p>
           </div>
@@ -350,7 +357,6 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
     );
   }
 
-  /* ==================== ODE SLOPE FIELD & COMPARATOR ==================== */
   return (
     <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
       <div className="px-5 py-4 border-b border-[var(--border-subtle)] space-y-3">
@@ -359,30 +365,41 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
             <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
               Interactive ODE Slope Field &amp; Method Comparator
             </h3>
-            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-              Compare Euler (dashed orange), Modified Euler (sky), and RK4 (emerald) on any first-order ODE.
+            <p className="text-sm text-[var(--ink-secondary)] mt-0.5">
+              Compare Euler, Modified Euler (Heun), Classical RK4, and Adams-Bashforth-Moulton / Milne Predictor-Corrector.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setOdeExpr('-4*y');
-              setY0(1);
-              setStepH(0.6);
-            }}
-            className="px-3 py-1.5 rounded-md border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-mono font-medium flex items-center gap-1.5"
-          >
-            <Flame className="w-3.5 h-3.5" />
-            Break Euler Stability
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs font-mono text-[var(--ink-secondary)] cursor-pointer px-2.5 py-1.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)]">
+              <input
+                type="checkbox"
+                checked={showMultiStep}
+                onChange={(e) => setShowMultiStep(e.target.checked)}
+              />
+              Show Predictor-Corrector
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setOdeExpr('-4*y');
+                setY0(1);
+                setStepH(0.6);
+              }}
+              className="px-3 py-1.5 rounded-md border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-mono font-medium flex items-center gap-1.5"
+            >
+              <Flame className="w-3.5 h-3.5" />
+              Break Euler Stability
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
           <div className="lg:col-span-5 flex items-center gap-2">
-            <span className="text-xs font-mono font-semibold text-[var(--ink-secondary)] shrink-0">
+            <label htmlFor="ode-input" className="text-xs font-mono font-semibold text-[var(--ink-secondary)] shrink-0">
               dy/dx =
-            </span>
+            </label>
             <input
+              id="ode-input"
               type="text"
               value={odeExpr}
               onChange={(e) => setOdeExpr(e.target.value)}
@@ -415,7 +432,10 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
                 type="number"
                 step="0.5"
                 value={y0}
-                onChange={(e) => setY0(Number(e.target.value))}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n)) setY0(n);
+                }}
                 className="w-16 px-2 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
               />
             </label>
@@ -429,32 +449,48 @@ export function OdePdeLab({ mode, defaultExpr = 'x + y' }: OdePdeLabProps) {
             <span className="text-[#FB923C]">&mdash; Euler O(h)</span>
             <span className="text-[#38BDF8]">&mdash; Modified Euler O(h&sup2;)</span>
             <span className="text-[#34D399]">&mdash; Classical RK4 O(h&#8308;)</span>
+            {showMultiStep && <span className="text-[#E879F9]">&mdash; Adams-Bashforth-Moulton (PECE)</span>}
           </div>
           <canvas ref={odeCanvasRef} className="w-full h-[300px] block" />
         </div>
 
-        {/* Live Tabular ODE Comparison */}
         <div className="overflow-x-auto rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4">
           <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
             <thead>
               <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
                 <th className="py-2 pr-3">n</th>
-                <th className="py-2 pr-3">x_n</th>
-                <th className="py-2 pr-3 text-[var(--accent)]">Euler y_n</th>
+                <th className="py-2 pr-3">xₙ</th>
+                <th className="py-2 pr-3 text-[var(--accent)]">Euler yₙ</th>
                 <th className="py-2 pr-3 text-[var(--fn-sky)]">Modified Euler</th>
-                <th className="py-2 text-[var(--converged)]">RK4 (Reference)</th>
+                <th className="py-2 pr-3 text-[var(--converged)]">RK4</th>
+                {showMultiStep && (
+                  <>
+                    <th className="py-2 pr-3 text-purple-500">ABM Predictor y^(P)</th>
+                    <th className="py-2 pr-3 text-purple-400">ABM Corrector y^(C)</th>
+                    <th className="py-2 text-[var(--ink-secondary)]">Milne</th>
+                  </>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
-              {odeTrajectory.slice(0, 7).map((p) => (
+              {odeTrajectory.slice(0, 8).map((p) => (
                 <tr key={p.n}>
                   <td className="py-2 pr-3 text-[var(--ink-muted)]">{p.n}</td>
                   <td className="py-2 pr-3">{p.x.toFixed(3)}</td>
-                  <td className="py-2 pr-3">{p.yEuler.toFixed(5)}</td>
-                  <td className="py-2 pr-3">{p.yHeun.toFixed(5)}</td>
-                  <td className="py-2 text-[var(--converged)] font-semibold">
+                  <td className="py-2 pr-3">{p.yEuler.toFixed(4)}</td>
+                  <td className="py-2 pr-3">{p.yHeun.toFixed(4)}</td>
+                  <td className="py-2 pr-3 text-[var(--converged)] font-semibold">
                     {p.yRK4.toFixed(5)}
                   </td>
+                  {showMultiStep && (
+                    <>
+                      <td className="py-2 pr-3 text-[var(--ink-muted)]">
+                        {p.yABMPred !== undefined ? p.yABMPred.toFixed(5) : 'RK4 startup'}
+                      </td>
+                      <td className="py-2 pr-3 text-purple-400 font-semibold">{p.yABM.toFixed(5)}</td>
+                      <td className="py-2">{p.yMilne.toFixed(5)}</td>
+                    </>
+                  )}
                 </tr>
               ))}
             </tbody>

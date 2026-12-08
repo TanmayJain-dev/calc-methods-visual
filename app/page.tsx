@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { TOPICS, UNIT_LABELS } from '../lib/methodsData';
+import { TOPIC_GUIDES } from '../lib/topicGuides';
 import { MathView } from '../components/MathView';
 import { RichMathText } from '../components/RichMathText';
 import { InteractiveVisualizer } from '../components/InteractiveVisualizer';
@@ -13,6 +14,7 @@ import { PYQCarousel } from '../components/PYQCarousel';
 import { ExamTrapRadar } from '../components/ExamTrapRadar';
 import { MockExamSimulator } from '../components/MockExamSimulator';
 import { GuidedTourModal } from '../components/GuidedTourModal';
+import { VideoLectureCard } from '../components/VideoLectureCard';
 import {
   Search,
   ShieldAlert,
@@ -22,6 +24,10 @@ import {
   AlertCircle,
   HelpCircle,
   Lightbulb,
+  Menu,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 type ThemeMode = 'light' | 'dark';
@@ -33,8 +39,8 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState<'methods' | 'traps' | 'mock'>('methods');
   const [theme, setTheme] = useState<ThemeMode>('light');
   const [tourOpen, setTourOpen] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
 
-  // Hydrate theme preference & first-visit onboarding walkthrough
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('calcmethods-theme');
@@ -73,7 +79,19 @@ export default function HomePage() {
     }
   };
 
-  const activeTopic = TOPICS.find((t) => t.id === selectedTopicId) || TOPICS[0];
+  const activeIdx = Math.max(
+    0,
+    TOPICS.findIndex((t) => t.id === selectedTopicId)
+  );
+  const activeTopic = TOPICS[activeIdx] || TOPICS[0];
+  const prevTopic = activeIdx > 0 ? TOPICS[activeIdx - 1] : null;
+  const nextTopic = activeIdx < TOPICS.length - 1 ? TOPICS[activeIdx + 1] : null;
+
+  const activeGuide = TOPIC_GUIDES[activeTopic.id];
+  const combinedProblems = [
+    ...(activeGuide?.extraPyqs || []),
+    ...activeTopic.workedProblems,
+  ];
 
   const filteredTopics = TOPICS.filter((t) => {
     const matchesUnit = unitFilter === 0 || t.unit === unitFilter;
@@ -86,8 +104,8 @@ export default function HomePage() {
     return matchesUnit && matchesQuery;
   });
 
-  const unitsToRender = ([1, 2, 3, 4] as const).filter(
-    (u) => filteredTopics.some((t) => t.unit === u)
+  const unitsToRender = ([1, 2, 3, 4] as const).filter((u) =>
+    filteredTopics.some((t) => t.unit === u)
   );
 
   const linearSubMode =
@@ -95,29 +113,34 @@ export default function HomePage() {
       ? 'lu'
       : activeTopic.id === 'power-method'
       ? 'power'
+      : activeTopic.id === 'gauss-jordan'
+      ? 'gauss-jordan'
       : 'gauss';
+
+  const selectTopic = (id: string) => {
+    setSelectedTopicId(id);
+    setActiveTab('methods');
+    setMobileMenuOpen(false);
+  };
 
   return (
     <div className="min-h-screen bg-[var(--bg-workspace)] text-[var(--ink-primary)] flex flex-col font-sans selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
-      {/* First-time & Replayable Guided Tour */}
       <GuidedTourModal isOpen={tourOpen} onClose={handleCloseTour} />
 
-      {/* Studio Top Bar */}
+      {/* Top Navigation Bar */}
       <header className="sticky top-0 z-40 border-b border-[var(--border-main)] bg-[var(--bg-surface)]/95 backdrop-blur-sm px-4 lg:px-8 py-3">
-        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-4">
-          {/* Brand Identity */}
+        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-baseline gap-3">
             <h1 className="font-serif font-bold text-xl tracking-tight text-[var(--ink-primary)]">
               CalcMethods
             </h1>
-            <span className="hidden sm:inline-block font-mono text-[11px] text-[var(--ink-muted)]">
-              Interactive Computational Methods Studio // 60 FPS Canvas
+            <span className="hidden sm:inline-block font-mono text-xs text-[var(--ink-muted)]">
+              Computational Methods (ES-201) &middot; Units 1&ndash;4 Exam Studio
             </span>
           </div>
 
-          {/* Navigation + Guide + Theme Toggle */}
-          <div className="flex flex-wrap items-center gap-4 lg:gap-5">
-            <nav className="flex items-center gap-5 text-xs font-mono" aria-label="Primary views">
+          <div className="flex flex-wrap items-center gap-3 lg:gap-5">
+            <nav className="flex items-center gap-4 sm:gap-5 text-xs sm:text-sm font-mono" aria-label="Primary views">
               <button
                 type="button"
                 onClick={() => setActiveTab('methods')}
@@ -127,7 +150,7 @@ export default function HomePage() {
                     : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
-                Explore &amp; Labs
+                Study &amp; Graphs
               </button>
               <button
                 type="button"
@@ -139,7 +162,7 @@ export default function HomePage() {
                 }`}
               >
                 <ShieldAlert className="w-3.5 h-3.5" />
-                Pitfalls Radar
+                Common Mistakes
               </button>
               <button
                 type="button"
@@ -151,7 +174,7 @@ export default function HomePage() {
                 }`}
               >
                 <GraduationCap className="w-3.5 h-3.5" />
-                Mastery Lab
+                Practice Exam
               </button>
             </nav>
 
@@ -161,25 +184,23 @@ export default function HomePage() {
               type="button"
               onClick={() => setTourOpen(true)}
               className="text-xs font-mono text-[var(--ink-secondary)] hover:text-[var(--accent)] flex items-center gap-1 transition-colors"
-              title="Open interactive walkthrough"
+              title="Open quick walkthrough"
             >
-              <HelpCircle className="w-3.5 h-3.5" />
+              <HelpCircle className="w-4 h-4" />
               <span className="hidden md:inline">Guide</span>
             </button>
 
-            {/* Dual Theme Toggle: Theme: Light | Dark */}
             <div
               className="flex items-center gap-2 text-xs font-mono"
               role="group"
               aria-label="Theme selector"
             >
-              <span className="text-[var(--ink-muted)] hidden lg:inline">Theme:</span>
               <div className="inline-flex items-center rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5">
                 <button
                   type="button"
                   onClick={() => handleThemeChange('light')}
                   aria-pressed={theme === 'light'}
-                  className={`px-2.5 py-1 rounded-[4px] flex items-center gap-1.5 transition-colors ${
+                  className={`px-2.5 py-1 rounded-[4px] flex items-center gap-1 transition-colors ${
                     theme === 'light'
                       ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -192,7 +213,7 @@ export default function HomePage() {
                   type="button"
                   onClick={() => handleThemeChange('dark')}
                   aria-pressed={theme === 'dark'}
-                  className={`px-2.5 py-1 rounded-[4px] flex items-center gap-1.5 transition-colors ${
+                  className={`px-2.5 py-1 rounded-[4px] flex items-center gap-1 transition-colors ${
                     theme === 'dark'
                       ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
                       : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -207,30 +228,51 @@ export default function HomePage() {
         </div>
       </header>
 
+      {/* Mobile / Tablet Compact Topic Switcher (prevents scrolling past 21 buttons) */}
+      <div className="lg:hidden border-b border-[var(--border-main)] bg-[var(--bg-elevated)] px-4 py-2.5">
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((o) => !o)}
+          aria-expanded={mobileMenuOpen}
+          className="w-full flex items-center justify-between gap-2 text-left text-sm font-medium text-[var(--ink-primary)]"
+        >
+          <span className="truncate">
+            <span className="font-mono text-xs text-[var(--accent)] mr-2">{activeTopic.badge}</span>
+            {activeTopic.title}
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs font-mono px-2.5 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-surface)] shrink-0">
+            {mobileMenuOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
+            {mobileMenuOpen ? 'Close' : 'All Topics (21)'}
+          </span>
+        </button>
+      </div>
+
       {/* Main Studio Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row max-w-[1440px] w-full mx-auto">
-        {/* Left Navigation Rail */}
-        <aside className="w-full lg:w-80 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-main)] bg-[var(--bg-surface)] p-4 lg:p-5 space-y-4">
-          {/* Search Input */}
+        {/* Left Navigation Rail (Collapsible on Mobile/Tablet, Always Visible on Desktop) */}
+        <aside
+          className={`${
+            mobileMenuOpen ? 'block' : 'hidden'
+          } lg:block w-full lg:w-80 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-main)] bg-[var(--bg-surface)] p-4 lg:p-5 space-y-4`}
+        >
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
             <input
               type="text"
               placeholder="Search any method or topic..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-2 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
+              className="w-full pl-9 pr-3 py-2 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
             />
           </div>
 
-          {/* Quick Unit Filter Bar */}
-          <div className="grid grid-cols-5 gap-1 p-0.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[11px] font-mono">
+          <div className="grid grid-cols-5 gap-1 p-0.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] text-xs font-mono">
             {([0, 1, 2, 3, 4] as const).map((u) => (
               <button
                 key={u}
                 type="button"
                 onClick={() => setUnitFilter(u)}
-                className={`py-1 rounded-[4px] transition-colors ${
+                className={`py-1.5 rounded-[4px] transition-colors ${
                   unitFilter === u
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
                     : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -241,13 +283,12 @@ export default function HomePage() {
             ))}
           </div>
 
-          {/* Grouped Unit Lists */}
           <div className="space-y-4">
             {unitsToRender.map((unitNum) => {
               const items = filteredTopics.filter((t) => t.unit === unitNum);
               return (
                 <div key={unitNum} className="space-y-1.5">
-                  <div className="flex items-center justify-between px-0.5 pb-1 text-[11px] font-mono text-[var(--ink-muted)]">
+                  <div className="flex items-center justify-between px-0.5 pb-1 text-xs font-mono text-[var(--ink-muted)]">
                     <span className="truncate">{UNIT_LABELS[unitNum]}</span>
                     <span className="tabular-nums shrink-0 ml-2">{items.length}</span>
                   </div>
@@ -257,18 +298,15 @@ export default function HomePage() {
                       <button
                         key={topic.id}
                         type="button"
-                        onClick={() => {
-                          setSelectedTopicId(topic.id);
-                          setActiveTab('methods');
-                        }}
-                        className={`w-full text-left px-3 py-2 rounded-md border text-xs transition-colors flex items-center gap-2.5 ${
+                        onClick={() => selectTopic(topic.id)}
+                        className={`w-full text-left px-3 py-2.5 rounded-md border text-[13px] transition-colors flex items-center gap-2.5 ${
                           isActive
-                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
                             : 'border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:border-[var(--ink-muted)]'
                         }`}
                       >
                         <span
-                          className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                          className={`font-mono text-xs tabular-nums shrink-0 ${
                             isActive ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'
                           }`}
                         >
@@ -283,18 +321,17 @@ export default function HomePage() {
             })}
           </div>
 
-          {/* Active Topic Quick Pitfalls */}
           {activeTab === 'methods' && activeTopic.examPitfalls.length > 0 && (
             <div className="pt-2">
               <div className="p-3.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] space-y-2">
-                <div className="flex items-center gap-1.5 text-[11px] font-mono font-medium text-[var(--ink-muted)]">
+                <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-[var(--ink-primary)]">
                   <AlertCircle className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                  <span>Watch Out ({activeTopic.badge})</span>
+                  <span>Exam Pitfalls ({activeTopic.badge})</span>
                 </div>
-                <ul className="space-y-1.5 text-xs text-[var(--ink-secondary)] leading-relaxed">
+                <ul className="space-y-2 text-[13px] text-[var(--ink-secondary)] leading-relaxed">
                   {activeTopic.examPitfalls.map((pitfall, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="text-[var(--accent)] font-mono text-[11px] mt-0.5 shrink-0">
+                      <span className="text-[var(--accent)] font-mono text-xs mt-0.5 shrink-0">
                         &bull;
                       </span>
                       <span>
@@ -308,43 +345,45 @@ export default function HomePage() {
           )}
         </aside>
 
-        {/* Main Analytical Workbench */}
-        <main className="flex-1 min-w-0 p-5 lg:p-8 space-y-6">
+        {/* Main Study Workbench */}
+        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
           {activeTab === 'traps' ? (
             <ExamTrapRadar />
           ) : activeTab === 'mock' ? (
             <MockExamSimulator />
           ) : (
             <>
-              {/* Editorial Topic Header */}
+              {/* Topic Header + Plain-English Beginner Intro */}
               <section className="space-y-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
                   <div>
                     <p className="text-xs font-mono text-[var(--ink-muted)] mb-1">
                       Unit {activeTopic.unit} &middot; {activeTopic.category}
                     </p>
-                    <h2 className="font-serif text-2xl sm:text-[26px] font-semibold tracking-tight text-[var(--ink-primary)]">
+                    <h2 className="font-serif text-2xl sm:text-[28px] font-semibold tracking-tight text-[var(--ink-primary)]">
                       {activeTopic.title}
                     </h2>
                   </div>
 
-                  <div className="text-xs font-mono font-semibold text-[var(--converged)]">
+                  <div className="text-xs sm:text-sm font-mono font-semibold text-[var(--converged)]">
                     <RichMathText text={activeTopic.orderOfConvergence} />
                   </div>
                 </div>
 
-                {/* 1-Sentence Intuition Hook */}
-                <div className="px-4 py-3 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-start gap-2.5 text-sm text-[var(--ink-primary)]">
-                  <Lightbulb className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
-                  <p className="leading-relaxed">
-                    <strong className="font-mono text-xs text-[var(--accent)] mr-1.5">
-                      Core Intuition:
-                    </strong>
-                    <RichMathText text={activeTopic.intuition} />
-                  </p>
-                </div>
+                {/* Zero-Prerequisite Plain-English Box */}
+                {activeGuide?.plainEnglish && (
+                  <div className="p-4 sm:p-5 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[var(--accent)]">
+                      <Lightbulb className="w-4 h-4 shrink-0" />
+                      <span>Start Here — If You&apos;ve Never Studied This Before</span>
+                    </div>
+                    <div className="text-[15px] text-[var(--ink-primary)] leading-relaxed">
+                      <RichMathText text={activeGuide.plainEnglish} />
+                    </div>
+                  </div>
+                )}
 
-                <p className="text-sm text-[var(--ink-secondary)] leading-relaxed max-w-3xl">
+                <p className="text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-4xl">
                   <RichMathText text={activeTopic.summary} />
                 </p>
 
@@ -354,24 +393,24 @@ export default function HomePage() {
                 </div>
               </section>
 
-              {/* Smart Interactive Visualizer Routing */}
+              {/* Interactive Graph & Solver */}
               {activeTopic.visualizerType === 'linear-algebra' ? (
                 <LinearAlgebraLab initialMode={linearSubMode} />
               ) : activeTopic.visualizerType === 'ode-lab' ? (
-                <OdePdeLab mode="ode" defaultExpr={activeTopic.defaultExpr} />
+                <OdePdeLab mode="ode" topicId={activeTopic.id} defaultExpr={activeTopic.defaultExpr} />
               ) : activeTopic.visualizerType === 'pde-lab' ? (
-                <OdePdeLab mode="pde" />
+                <OdePdeLab mode="pde" topicId={activeTopic.id} />
               ) : (
                 <InteractiveVisualizer
                   topic={activeTopic}
-                  onSelectTopic={(id) => setSelectedTopicId(id)}
+                  onSelectTopic={(id) => selectTopic(id)}
                 />
               )}
 
-              {/* Complete Self-Contained Theory Reader */}
+              {/* Complete Theory Reader */}
               {activeTopic.theorySections.length > 0 && (
-                <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-5 space-y-4">
-                  <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)] border-b border-[var(--border-subtle)] pb-2.5">
+                <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
+                  <h3 className="font-serif text-xl font-semibold text-[var(--ink-primary)] border-b border-[var(--border-subtle)] pb-2.5">
                     Complete Theory &amp; Conceptual Breakdown
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -380,20 +419,23 @@ export default function HomePage() {
                         key={idx}
                         className="p-4 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] space-y-2"
                       >
-                        <h4 className="text-sm font-semibold text-[var(--ink-primary)]">
+                        <h4 className="text-[15px] font-semibold text-[var(--ink-primary)]">
                           <RichMathText text={sec.heading} />
                         </h4>
-                        <p className="text-xs text-[var(--ink-secondary)] leading-relaxed whitespace-pre-line">
+                        <div className="text-sm text-[var(--ink-secondary)] leading-relaxed">
                           <RichMathText text={sec.body} />
-                        </p>
+                        </div>
                       </div>
                     ))}
                   </div>
                 </section>
               )}
 
-              {/* 30-Second Recall Card & Rubric */}
-              <ExamSolverTable recallCard={activeTopic.recallCard} />
+              {/* Exam Recipe + 30-Second Recall Card */}
+              <ExamSolverTable
+                recallCard={activeTopic.recallCard}
+                examSteps={activeGuide?.examSteps || []}
+              />
 
               {/* Mathematical Proof & Derivation */}
               <DerivationDrawer
@@ -401,18 +443,69 @@ export default function HomePage() {
                 steps={activeTopic.derivation.steps}
               />
 
-              {/* Worked Problem Sets */}
-              <PYQCarousel pyqs={activeTopic.workedProblems} />
+              {/* Real University Solved PYQs */}
+              <PYQCarousel pyqs={combinedProblems} />
+
+              {/* Curated Video Lectures */}
+              {activeGuide?.videos && (
+                <VideoLectureCard
+                  videos={activeGuide.videos}
+                  topicTitle={activeTopic.title}
+                />
+              )}
+
+              {/* Sequential Study Navigation */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
+                {prevTopic ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      selectTopic(prevTopic.id);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="px-4 py-2.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] hover:border-[var(--ink-muted)] text-left text-xs font-mono flex items-center gap-2 transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4 text-[var(--accent)]" />
+                    <span>
+                      <span className="text-[var(--ink-muted)] block text-[10px]">Previous Topic</span>
+                      <span className="text-[var(--ink-primary)] font-semibold">
+                        {prevTopic.badge} {prevTopic.title}
+                      </span>
+                    </span>
+                  </button>
+                ) : (
+                  <div />
+                )}
+
+                {nextTopic && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      selectTopic(nextTopic.id);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="px-4 py-2.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] hover:border-[var(--accent)] text-right text-xs font-mono flex items-center gap-2 ml-auto transition-colors"
+                  >
+                    <span>
+                      <span className="text-[var(--ink-muted)] block text-[10px]">Next Topic</span>
+                      <span className="text-[var(--ink-primary)] font-semibold">
+                        {nextTopic.badge} {nextTopic.title}
+                      </span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[var(--accent)]" />
+                  </button>
+                )}
+              </div>
             </>
           )}
         </main>
       </div>
 
-      {/* Minimal Studio Footer */}
-      <footer className="border-t border-[var(--border-main)] bg-[var(--bg-surface)] px-4 lg:px-8 py-3.5 mt-auto">
+      {/* Minimal Footer */}
+      <footer className="border-t border-[var(--border-main)] bg-[var(--bg-surface)] px-4 lg:px-8 py-4 mt-auto">
         <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[var(--ink-muted)]">
-          <span>CalcMethods &middot; Interactive Computational Methods &amp; Numerical Analysis Studio</span>
-          <span>100% Client-Side &middot; Euler Ivory &amp; Precision Chalkboard</span>
+          <span>CalcMethods &middot; Computational Methods (ES-201) Complete Study Studio</span>
+          <span>Units 1&ndash;4 &middot; Interactive Graphs, Exam Rubrics &amp; Solved PYQs</span>
         </div>
       </footer>
     </div>

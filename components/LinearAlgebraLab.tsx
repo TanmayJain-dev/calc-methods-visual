@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Flame, RotateCcw, ShieldCheck } from 'lucide-react';
-import { solveLinearSystem, solvePowerMethod } from '../lib/numericalEngine';
+import { solveLinearSystem, solveGaussJordan, solvePowerMethod } from '../lib/numericalEngine';
 
 const DEFAULT_A = [
   [2, 1, -1],
@@ -10,6 +10,13 @@ const DEFAULT_A = [
   [-2, 1, 2],
 ];
 const DEFAULT_B = [8, -11, -3];
+
+const SPD_A = [
+  [25, 15, -5],
+  [15, 18, 0],
+  [-5, 0, 11],
+];
+const SPD_B = [35, 33, 6];
 
 const BREAK_PIVOT_A = [
   [1e-12, 1, 1],
@@ -19,17 +26,17 @@ const BREAK_PIVOT_A = [
 const BREAK_PIVOT_B = [2, 4, 4];
 
 interface LinearAlgebraLabProps {
-  initialMode?: 'gauss' | 'lu' | 'power';
+  initialMode?: 'gauss' | 'gauss-jordan' | 'lu' | 'power';
 }
 
 export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProps) {
-  const [mode, setMode] = useState<'gauss' | 'lu' | 'power'>(initialMode);
+  const [mode, setMode] = useState<'gauss' | 'gauss-jordan' | 'lu' | 'power'>(initialMode);
+  const [luVariant, setLuVariant] = useState<'doolittle' | 'crout' | 'cholesky'>('doolittle');
   const [matrixA, setMatrixA] = useState<number[][]>(DEFAULT_A);
   const [vecB, setVecB] = useState<number[]>(DEFAULT_B);
   const [usePivoting, setUsePivoting] = useState<boolean>(true);
   const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
 
-  // Power Method 2x2 interactive matrix
   const [powerA, setPowerA] = useState<number[][]>([
     [3, 1],
     [1, 2],
@@ -39,6 +46,7 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
 
   useEffect(() => {
     setMode(initialMode);
+    setActiveStepIdx(0);
   }, [initialMode]);
 
   const linearResult = useMemo(
@@ -46,9 +54,13 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
     [matrixA, vecB, usePivoting]
   );
 
+  const gjResult = useMemo(
+    () => (mode === 'gauss-jordan' ? solveGaussJordan(matrixA, vecB, usePivoting) : null),
+    [mode, matrixA, vecB, usePivoting]
+  );
+
   const powerSteps = useMemo(() => solvePowerMethod(powerA, 8), [powerA]);
 
-  // Draw Power Method 2D eigenvector convergence canvas
   useEffect(() => {
     if (mode !== 'power') return;
     const canvas = powerCanvasRef.current;
@@ -69,10 +81,9 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
 
     const cx = w / 2;
     const cy = h / 2 + 20;
-    const scale = 95;
+    const scale = 92;
 
-    // Grid & axes
-    ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+    ctx.strokeStyle = 'rgba(148,163,184,0.14)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, cy);
@@ -81,7 +92,6 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
     ctx.lineTo(cx, h);
     ctx.stroke();
 
-    // Unit circle reference
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -113,7 +123,7 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
         ctx.fillStyle = '#34D399';
         ctx.font = '12px monospace';
         ctx.fillText(
-          `λ_${powerSteps[i].k} = ${powerSteps[i].lambda.toFixed(4)}  v = [${vec[0].toFixed(3)}, ${vec[1].toFixed(3)}]`,
+          `λ${powerSteps[i].k} = ${powerSteps[i].lambda.toFixed(4)}   v = [${vec[0].toFixed(3)}, ${vec[1].toFixed(3)}]`,
           16,
           24
         );
@@ -123,38 +133,44 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
     ctx.restore();
   }, [mode, powerSteps, powerStep]);
 
-  const safeStep = linearResult.steps[Math.min(activeStepIdx, linearResult.steps.length - 1)];
+  const activeSteps = mode === 'gauss-jordan' && gjResult ? gjResult.steps : linearResult.steps;
+  const safeStepIdx = Math.min(activeStepIdx, Math.max(0, activeSteps.length - 1));
+  const safeStep = activeSteps[safeStepIdx];
 
   const updateCell = (r: number, c: number, val: string) => {
+    if (val === '' || val === '-') return;
     const num = Number(val);
-    if (Number.isNaN(num)) return;
+    if (!Number.isFinite(num)) return;
     setMatrixA((prev) => prev.map((row, ri) => row.map((v, ci) => (ri === r && ci === c ? num : v))));
     setActiveStepIdx(0);
   };
 
   return (
     <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
-      {/* Header + Sub-Mode Tabs */}
       <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
-            Interactive Linear Algebra &amp; Eigenvalue Studio
+            Interactive Matrix &amp; Eigenvalue Studio
           </h3>
-          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-            Edit any matrix entry live to inspect row elimination, partial pivoting, LU factors, or eigenvector convergence.
+          <p className="text-sm text-[var(--ink-secondary)] mt-0.5">
+            Edit any cell below to watch row elimination, RREF inversion, LU/Cholesky factors, or eigenvector convergence live.
           </p>
         </div>
 
-        <div className="inline-flex rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5 text-xs font-mono">
+        <div className="inline-flex flex-wrap rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5 text-xs font-mono">
           {([
             ['gauss', 'Gauss Elimination'],
-            ['lu', 'LU Factorization'],
+            ['gauss-jordan', 'Gauss-Jordan (RREF)'],
+            ['lu', 'LU & Cholesky'],
             ['power', 'Power Method'],
           ] as const).map(([key, label]) => (
             <button
               key={key}
               type="button"
-              onClick={() => setMode(key)}
+              onClick={() => {
+                setMode(key);
+                setActiveStepIdx(0);
+              }}
               className={`px-3 py-1.5 rounded-[4px] transition-colors ${
                 mode === key
                   ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
@@ -170,9 +186,8 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
       <div className="p-5 bg-[var(--bg-workspace)] space-y-5">
         {mode !== 'power' ? (
           <>
-            {/* Editable 3x3 Augmented Matrix + Pivoting Controls */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+              <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
                 <label className="flex items-center gap-2 cursor-pointer text-[var(--ink-primary)]">
                   <input
                     type="checkbox"
@@ -189,6 +204,19 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
                 <button
                   type="button"
                   onClick={() => {
+                    setMatrixA(SPD_A);
+                    setVecB(SPD_B);
+                    setLuVariant('cholesky');
+                    setActiveStepIdx(0);
+                  }}
+                  className="px-2.5 py-1 rounded border border-[var(--converged-border)] bg-[var(--converged-soft)] text-[var(--converged)]"
+                >
+                  Load Symmetric SPD (Cholesky)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
                     setMatrixA(BREAK_PIVOT_A);
                     setVecB(BREAK_PIVOT_B);
                     setUsePivoting(false);
@@ -197,7 +225,7 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
                   className="px-2.5 py-1 rounded border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] flex items-center gap-1.5"
                 >
                   <Flame className="w-3.5 h-3.5" />
-                  Break with 10⁻¹² Pivot
+                  Break It (10⁻¹² Pivot)
                 </button>
 
                 <button
@@ -214,50 +242,58 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
                 </button>
               </div>
 
-              {linearResult.solution && (
+              {(mode === 'gauss-jordan' ? gjResult?.solution : linearResult.solution) && (
                 <div className="text-xs font-mono tabular-nums text-[var(--converged)] font-semibold">
-                  Solution x = [{linearResult.solution.map((v) => v.toFixed(4)).join(', ')}]
+                  Solution x = [
+                  {(mode === 'gauss-jordan' ? gjResult?.solution : linearResult.solution)!
+                    .map((v) => v.toFixed(4))
+                    .join(', ')}
+                  ]
                 </div>
               )}
             </div>
 
-            {linearResult.warning && (
+            {(mode === 'gauss-jordan' ? gjResult?.warning : linearResult.warning) && (
               <div className="px-3.5 py-2.5 rounded-md border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] text-xs font-mono">
-                {linearResult.warning}
+                {mode === 'gauss-jordan' ? gjResult?.warning : linearResult.warning}
               </div>
             )}
 
-            {/* Matrix Input Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               <div className="p-4 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] space-y-2.5">
                 <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
                   Editable System [A | b]
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 overflow-x-auto">
                   {matrixA.map((row, r) => (
                     <div key={r} className="flex items-center gap-2 font-mono text-xs tabular-nums">
                       {row.map((val, c) => (
                         <input
-                          key={c}
+                          key={`${r}-${c}-${val}`}
                           type="number"
                           step="0.5"
-                          value={val}
+                          defaultValue={val}
+                          onBlur={(e) => updateCell(r, c, e.target.value)}
                           onChange={(e) => updateCell(r, c, e.target.value)}
+                          aria-label={`A[${r + 1},${c + 1}]`}
                           className="w-20 px-2 py-1.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] text-right"
                         />
                       ))}
                       <span className="text-[var(--ink-muted)] px-1">|</span>
                       <input
+                        key={`b-${r}-${vecB[r]}`}
                         type="number"
                         step="0.5"
-                        value={vecB[r]}
+                        defaultValue={vecB[r]}
                         onChange={(e) => {
+                          if (e.target.value === '' || e.target.value === '-') return;
                           const num = Number(e.target.value);
-                          if (!Number.isNaN(num)) {
+                          if (Number.isFinite(num)) {
                             setVecB((prev) => prev.map((bv, bi) => (bi === r ? num : bv)));
                             setActiveStepIdx(0);
                           }
                         }}
+                        aria-label={`b[${r + 1}]`}
                         className="w-20 px-2 py-1.5 rounded border border-[var(--accent-border)] bg-[var(--bg-elevated)] text-[var(--accent)] font-semibold text-right"
                       />
                     </div>
@@ -265,11 +301,11 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
                 </div>
               </div>
 
-              {mode === 'gauss' && safeStep && (
-                <div className="p-4 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] space-y-3">
+              {(mode === 'gauss' || mode === 'gauss-jordan') && safeStep && (
+                <div className="p-4 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] space-y-3 overflow-x-auto">
                   <div className="flex items-center justify-between text-xs font-mono">
                     <span className="font-semibold text-[var(--ink-secondary)]">
-                      Step {activeStepIdx + 1} / {linearResult.steps.length}
+                      Step {safeStepIdx + 1} / {activeSteps.length}
                     </span>
                     <div className="flex gap-1.5">
                       <button
@@ -282,7 +318,7 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
                       <button
                         type="button"
                         onClick={() =>
-                          setActiveStepIdx((i) => Math.min(linearResult.steps.length - 1, i + 1))
+                          setActiveStepIdx((i) => Math.min(activeSteps.length - 1, i + 1))
                         }
                         className="px-2.5 py-1 rounded bg-[var(--accent)] text-[var(--accent-ink)] font-medium"
                       >
@@ -310,53 +346,139 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
                       ))}
                     </tbody>
                   </table>
+
+                  {mode === 'gauss-jordan' && safeStep.inverse && (
+                    <div className="pt-2 border-t border-[var(--border-subtle)]">
+                      <div className="text-[11px] font-mono text-[var(--ink-muted)] mb-1">
+                        Right-Half Augmented Inverse Block [→ A⁻¹]:
+                      </div>
+                      <table className="w-full text-right text-xs font-mono tabular-nums">
+                        <tbody>
+                          {safeStep.inverse.map((row, r) => (
+                            <tr key={r}>
+                              {row.map((val, c) => (
+                                <td key={c} className="py-1 px-1.5 text-[var(--fn-sky)]">
+                                  {Math.abs(val) < 1e-10 ? '0.0000' : val.toFixed(4)}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
 
               {mode === 'lu' && (
-                <div className="p-4 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <div className="text-xs font-mono font-semibold text-[var(--accent)] mb-2">
-                      Lower Matrix L (Doolittle)
+                <div className="p-4 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5 text-[11px] font-mono">
+                      {([
+                        ['doolittle', 'Doolittle (lᵢᵢ=1)'],
+                        ['crout', 'Crout (uᵢᵢ=1)'],
+                        ['cholesky', 'Cholesky (LLᵀ)'],
+                      ] as const).map(([v, lbl]) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setLuVariant(v)}
+                          className={`px-2 py-1 rounded ${
+                            luVariant === v
+                              ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
+                              : 'text-[var(--ink-secondary)]'
+                          }`}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
                     </div>
-                    <table className="w-full text-right text-xs font-mono tabular-nums">
-                      <tbody>
-                        {linearResult.L.map((row, r) => (
-                          <tr key={r}>
-                            {row.map((v, c) => (
-                              <td key={c} className="py-1 px-1.5">
-                                {v.toFixed(3)}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
                   </div>
-                  <div>
-                    <div className="text-xs font-mono font-semibold text-[var(--converged)] mb-2">
-                      Upper Matrix U
-                    </div>
-                    <table className="w-full text-right text-xs font-mono tabular-nums">
-                      <tbody>
-                        {linearResult.U.map((row, r) => (
-                          <tr key={r}>
-                            {row.map((v, c) => (
-                              <td key={c} className="py-1 px-1.5">
-                                {v.toFixed(3)}
-                              </td>
+
+                  {luVariant === 'cholesky' ? (
+                    linearResult.choleskyL ? (
+                      <div>
+                        <div className="text-xs font-mono font-semibold text-[var(--converged)] mb-2">
+                          Cholesky Lower Factor L (A = L·Lᵀ)
+                        </div>
+                        <table className="w-full text-right text-xs font-mono tabular-nums">
+                          <tbody>
+                            {linearResult.choleskyL.map((row, r) => (
+                              <tr key={r}>
+                                {row.map((v, c) => (
+                                  <td key={c} className="py-1.5 px-2">
+                                    {v.toFixed(4)}
+                                  </td>
+                                ))}
+                              </tr>
                             ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="p-3 rounded border border-[var(--danger-border)] bg-[var(--danger-soft)] text-xs font-mono text-[var(--danger)] space-y-2">
+                        <p>{linearResult.choleskyError}</p>
+                        <p className="text-[var(--ink-secondary)]">
+                          Tip: Click &ldquo;Load Symmetric SPD (Cholesky)&rdquo; above to test a valid symmetric positive-definite matrix!
+                        </p>
+                      </div>
+                    )
+                  ) : (
+                    <>
+                      {linearResult.luWarning && (
+                        <div className="p-2 rounded border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[11px] font-mono text-[var(--danger)]">
+                          {linearResult.luWarning}
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <div className="text-xs font-mono font-semibold text-[var(--accent)] mb-2">
+                            Lower Matrix L ({luVariant === 'doolittle' ? 'lᵢᵢ = 1' : 'Crout'})
+                          </div>
+                          <table className="w-full text-right text-xs font-mono tabular-nums">
+                            <tbody>
+                              {(luVariant === 'doolittle' ? linearResult.L : linearResult.croutL).map(
+                                (row, r) => (
+                                  <tr key={r}>
+                                    {row.map((v, c) => (
+                                      <td key={c} className="py-1 px-1.5">
+                                        {v.toFixed(3)}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                )
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                        <div>
+                          <div className="text-xs font-mono font-semibold text-[var(--converged)] mb-2">
+                            Upper Matrix U ({luVariant === 'crout' ? 'uᵢᵢ = 1' : 'Doolittle'})
+                          </div>
+                          <table className="w-full text-right text-xs font-mono tabular-nums">
+                            <tbody>
+                              {(luVariant === 'doolittle' ? linearResult.U : linearResult.croutU).map(
+                                (row, r) => (
+                                  <tr key={r}>
+                                    {row.map((v, c) => (
+                                      <td key={c} className="py-1 px-1.5">
+                                        {v.toFixed(3)}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                )
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>
           </>
         ) : (
-          /* POWER METHOD INTERACTIVE 2D EIGENVECTOR STUDIO */
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums">
               <div className="flex items-center gap-2">
@@ -370,12 +492,15 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
                       value={powerA[r][c]}
                       onChange={(e) => {
                         const v = Number(e.target.value);
-                        if (!Number.isNaN(v)) {
+                        if (Number.isFinite(v)) {
                           setPowerA((prev) =>
-                            prev.map((row, ri) => row.map((cell, ci) => (ri === r && ci === c ? v : cell)))
+                            prev.map((row, ri) =>
+                              row.map((cell, ci) => (ri === r && ci === c ? v : cell))
+                            )
                           );
                         }
                       }}
+                      aria-label={`Power A[${r + 1},${c + 1}]`}
                       className="w-16 px-2 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] text-right"
                     />
                   ))
@@ -403,8 +528,8 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
                 <thead>
                   <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
                     <th className="py-1.5 pr-3">k</th>
-                    <th className="py-1.5 pr-3">Dominant &lambda;_k</th>
-                    <th className="py-1.5 pr-3">Normalized Eigenvector v_k</th>
+                    <th className="py-1.5 pr-3">Dominant &lambda;ₖ</th>
+                    <th className="py-1.5 pr-3">Normalized Vector vₖ</th>
                     <th className="py-1.5">Error |&Delta;&lambda;|</th>
                   </tr>
                 </thead>

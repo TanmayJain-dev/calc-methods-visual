@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Play,
   Pause,
@@ -13,16 +13,27 @@ import {
   Sparkles,
   GitCompare,
   Move,
+  Cpu,
 } from 'lucide-react';
 import { MethodTopic } from '../lib/methodsData';
 import {
   parseUserFunction,
+  buildTaylorApproximation,
+  decodeIEEE754,
+  evaluateCancellationSeries,
   recommendMethodsForEquation,
   solveBisection,
   solveNewtonRaphson,
   solveSecant,
+  solveGoldenSection,
+  solveSteepestDescent2D,
+  solveNelderMead2D,
   solveQuadrature,
   evalLagrange,
+  evalLagrangeBasis,
+  buildForwardDiffTable,
+  buildDividedDiffTable,
+  evalLinearSpline,
   computeNaturalCubicSpline,
   evalNaturalCubicSpline,
   Point2D,
@@ -35,7 +46,7 @@ interface InteractiveVisualizerProps {
   onSelectTopic?: (topicId: string) => void;
 }
 
-const DEFAULT_INTERP_POINTS: Point2D[] = [
+const RUNGE_POINTS: Point2D[] = [
   { x: -1.0, y: 0.0385 },
   { x: -0.6, y: 0.1 },
   { x: -0.2, y: 0.5 },
@@ -44,80 +55,146 @@ const DEFAULT_INTERP_POINTS: Point2D[] = [
   { x: 1.0, y: 0.0385 },
 ];
 
+function sampleKnotsForTopic(topic: MethodTopic): Point2D[] {
+  if (topic.id === 'newton-forward-backward') {
+    const xs = [0, 0.5, 1.0, 1.5, 2.0];
+    return xs.map((x) => ({ x, y: Number(Math.sin(x).toFixed(4)) }));
+  }
+  if (topic.id === 'lagrange-divided-difference') {
+    const xs = [-1.0, -0.3, 0.4, 1.2];
+    return xs.map((x) => ({ x, y: Number(Math.cos(x).toFixed(4)) }));
+  }
+  return RUNGE_POINTS;
+}
+
+function getDefaultViewport(topic: MethodTopic) {
+  if (topic.id === 'bisection') return { xMin: 0.5, xMax: 4.0, yMin: -12, yMax: 10 };
+  if (topic.id === 'newton-raphson') return { xMin: -1.0, xMax: 4.0, yMin: -8, yMax: 12 };
+  if (topic.id === 'secant') return { xMin: -0.5, xMax: 2.0, yMin: -1.5, yMax: 1.8 };
+  if (topic.visualizerType === 'plot-quadrature') {
+    if (topic.id === 'gaussian-quadrature') return { xMin: -1.35, xMax: 1.35, yMin: -0.3, yMax: 1.35 };
+    return { xMin: -0.35, xMax: 1.45, yMin: -0.25, yMax: 1.35 };
+  }
+  if (topic.visualizerType === 'plot-interp') {
+    if (topic.id === 'newton-forward-backward') return { xMin: -0.3, xMax: 2.3, yMin: -0.4, yMax: 1.4 };
+    if (topic.id === 'lagrange-divided-difference') return { xMin: -1.4, xMax: 1.6, yMin: -0.5, yMax: 1.4 };
+    return { xMin: -1.35, xMax: 1.35, yMin: -0.45, yMax: 1.35 };
+  }
+  if (topic.visualizerType === 'taylor-error') return { xMin: -3.8, xMax: 3.8, yMin: -2.2, yMax: 2.2 };
+  if (topic.visualizerType === 'optimization') return { xMin: -6, xMax: 6, yMin: -3.5, yMax: 3.5 };
+  return { xMin: -2.0, xMax: 4.5, yMin: -6.0, yMax: 8.0 };
+}
+
+const SUB_DIGITS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
+const toSub = (n: number) =>
+  String(n)
+    .split('')
+    .map((ch) => SUB_DIGITS[Number(ch)] ?? ch)
+    .join('');
+
 export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisualizerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Expression & parameters
   const [expr, setExpr] = useState<string>(topic.defaultExpr || 'x^3 - 2*x - 5');
   const [step, setStep] = useState<number>(3);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [hoveredRow, setHoveredRow] = useState<number | null>(null);
   const [raceMode, setRaceMode] = useState<boolean>(false);
+  const [canvasTick, setCanvasTick] = useState<number>(0);
 
-  // Root / Quadrature parameters
+  // Root / Quadrature / Taylor params
   const [paramA, setParamA] = useState<number>(topic.id === 'bisection' ? 2.0 : 0.0);
   const [paramB, setParamB] = useState<number>(topic.id === 'bisection' ? 3.0 : 1.0);
   const [seedX0, setSeedX0] = useState<number>(2.5);
   const [seedX1, setSeedX1] = useState<number>(1.0);
   const [quadN, setQuadN] = useState<number>(4);
+  const [quadMode, setQuadMode] = useState<'trapezoidal' | 'simpson13'>('simpson13');
+  const [gaussPts, setGaussPts] = useState<1 | 2 | 3>(2);
   const [taylorDegree, setTaylorDegree] = useState<number>(3);
+  const [taylorCenter, setTaylorCenter] = useState<number>(0);
 
-  // Interpolation knots (draggable on canvas!)
-  const [knots, setKnots] = useState<Point2D[]>(DEFAULT_INTERP_POINTS);
+  // IEEE-754 & Cancellation Lab state (Topic 1.2)
+  const [ieeeInput, setIeeeInput] = useState<string>('752.6835');
+
+  // Optimization Lab state (Topic 1.6)
+  const [optMode, setOptMode] = useState<'steepest' | 'golden' | 'nelder'>('steepest');
+  const [sdStart, setSdStart] = useState<Point2D>({ x: 5, y: 1 });
+  const [goldenExpr, setGoldenExpr] = useState<string>('x^2 + 54/x');
+  const [goldenA, setGoldenA] = useState<number>(0.5);
+  const [goldenB, setGoldenB] = useState<number>(5.0);
+
+  // Interpolation knots & modes
+  const [knots, setKnots] = useState<Point2D[]>(() => sampleKnotsForTopic(topic));
   const [showSpline, setShowSpline] = useState<boolean>(true);
+  const [showLinearSpline, setShowLinearSpline] = useState<boolean>(false);
   const [showLagrange, setShowLagrange] = useState<boolean>(true);
+  const [showLagrangeBasis, setShowLagrangeBasis] = useState<boolean>(false);
+  const [evalX, setEvalX] = useState<number>(0.4);
 
-  // Desmos-style Viewport (pan + zoom)
-  const [view, setView] = useState({ xMin: -2.0, xMax: 4.5, yMin: -6.0, yMax: 8.0 });
+  // Viewport (pan + zoom)
+  const [view, setView] = useState(() => getDefaultViewport(topic));
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
   const [hoverCoords, setHoverCoords] = useState<Point2D | null>(null);
   const dragStateRef = useRef<{
-    mode: 'none' | 'pan' | 'x0' | 'a' | 'b' | 'knot';
+    mode: 'none' | 'pan' | 'x0' | 'a' | 'b' | 'knot' | 'sd0';
     knotIdx?: number;
     startX: number;
     startY: number;
     origView: { xMin: number; xMax: number; yMin: number; yMax: number };
-  }>({ mode: 'none', startX: 0, startY: 0, origView: { xMin: -2, xMax: 4.5, yMin: -6, yMax: 8 } });
+  }>({ mode: 'none', startX: 0, startY: 0, origView: getDefaultViewport(topic) });
 
-  // Reset defaults cleanly whenever active topic changes
+  // Reset defaults cleanly on topic switch
   useEffect(() => {
     setIsPlaying(false);
     setHoveredRow(null);
     setRaceMode(false);
     setExpr(topic.defaultExpr || 'x^3 - 2*x - 5');
+    setView(getDefaultViewport(topic));
 
     if (topic.id === 'bisection') {
       setParamA(2.0);
       setParamB(3.0);
       setStep(4);
-      setView({ xMin: 0.5, xMax: 4.0, yMin: -12, yMax: 10 });
     } else if (topic.id === 'newton-raphson') {
       setSeedX0(2.8);
       setStep(4);
-      setView({ xMin: -1.0, xMax: 4.0, yMin: -8, yMax: 12 });
     } else if (topic.id === 'secant') {
       setSeedX0(0.0);
       setSeedX1(1.0);
       setStep(4);
-      setView({ xMin: -0.5, xMax: 2.0, yMin: -1.5, yMax: 1.8 });
-    } else if (topic.visualizerType === 'desmos-quadrature') {
-      setParamA(0.0);
+    } else if (topic.visualizerType === 'plot-quadrature') {
+      setParamA(topic.id === 'gaussian-quadrature' ? -1.0 : 0.0);
       setParamB(1.0);
       setQuadN(4);
       setStep(4);
-      setView({ xMin: -0.4, xMax: 1.6, yMin: -0.3, yMax: 1.4 });
-    } else if (topic.visualizerType === 'desmos-interp') {
-      setKnots(DEFAULT_INTERP_POINTS);
-      setShowLagrange(true);
+    } else if (topic.visualizerType === 'plot-interp') {
+      setKnots(sampleKnotsForTopic(topic));
+      setShowLagrange(topic.id !== 'splines');
       setShowSpline(true);
-      setView({ xMin: -1.35, xMax: 1.35, yMin: -0.45, yMax: 1.35 });
+      setShowLinearSpline(topic.id === 'splines');
+      setShowLagrangeBasis(topic.id === 'lagrange-divided-difference');
+      setEvalX(topic.id === 'newton-forward-backward' ? 0.5 : 0.4);
     } else if (topic.visualizerType === 'taylor-error') {
       setTaylorDegree(3);
-      setView({ xMin: -4.0, xMax: 4.0, yMin: -2.2, yMax: 2.2 });
+      setTaylorCenter(0);
     } else if (topic.visualizerType === 'optimization') {
       setStep(4);
+      setSdStart({ x: 5, y: 1 });
+      setOptMode('steepest');
+    }
+  }, [topic]);
+
+  // Adjust optimization viewport when switching submode
+  useEffect(() => {
+    if (topic.visualizerType !== 'optimization') return;
+    if (optMode === 'golden') {
+      setView({ xMin: 0.2, xMax: 5.5, yMin: 15, yMax: 120 });
+    } else {
       setView({ xMin: -6, xMax: 6, yMin: -3.5, yMax: 3.5 });
     }
-  }, [topic.id, topic.defaultExpr, topic.visualizerType]);
+  }, [optMode, topic.visualizerType]);
 
   // Auto-play timer
   useEffect(() => {
@@ -128,62 +205,163 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     return () => clearInterval(timer);
   }, [isPlaying]);
 
+  // Native non-passive wheel listener to prevent page scrolling while zooming on canvas
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const handleNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const curr = viewRef.current;
+
+      const worldX = curr.xMin + (px / rect.width) * (curr.xMax - curr.xMin);
+      const worldY = curr.yMax - (py / rect.height) * (curr.yMax - curr.yMin);
+
+      const factor = e.deltaY > 0 ? 1.12 : 0.89;
+      const nextSpanX = (curr.xMax - curr.xMin) * factor;
+      const nextSpanY = (curr.yMax - curr.yMin) * factor;
+
+      if (nextSpanX < 0.05 || nextSpanX > 500 || nextSpanY < 0.05 || nextSpanY > 1000) return;
+
+      setView({
+        xMin: worldX + (curr.xMin - worldX) * factor,
+        xMax: worldX + (curr.xMax - worldX) * factor,
+        yMin: worldY + (curr.yMin - worldY) * factor,
+        yMax: worldY + (curr.yMax - worldY) * factor,
+      });
+    };
+
+    canvas.addEventListener('wheel', handleNativeWheel, { passive: false });
+    return () => {
+      canvas.removeEventListener('wheel', handleNativeWheel);
+    };
+  }, []);
+
+  // ResizeObserver keeps canvas razor-sharp on window resize / mobile rotation
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === 'undefined') return;
+    const obs = new ResizeObserver(() => {
+      setCanvasTick((t) => t + 1);
+    });
+    obs.observe(canvas);
+    return () => obs.disconnect();
+  }, []);
+
   const parsedFn = useMemo(() => parseUserFunction(expr), [expr]);
+  const taylorApprox = useMemo(
+    () =>
+      topic.visualizerType === 'taylor-error' && parsedFn.valid
+        ? buildTaylorApproximation(expr, taylorCenter, taylorDegree)
+        : null,
+    [topic.visualizerType, parsedFn.valid, expr, taylorCenter, taylorDegree]
+  );
+
+  const ieeeBreakdown = useMemo(() => {
+    const num = Number(ieeeInput);
+    return decodeIEEE754(Number.isFinite(num) ? num : 0);
+  }, [ieeeInput]);
+
+  const cancellationRows = useMemo(
+    () => (topic.id === 'ieee754-errors' ? evaluateCancellationSeries() : []),
+    [topic.id]
+  );
+
   const recommendations = useMemo(
     () =>
-      topic.visualizerType === 'desmos-root'
+      topic.visualizerType === 'plot-root'
         ? recommendMethodsForEquation(parsedFn, view.xMin, view.xMax)
         : { brackets: [], recommendations: [] },
     [parsedFn, topic.visualizerType, view.xMin, view.xMax]
   );
 
-  // Live Numerical Solutions
   const bisectionResult = useMemo(
     () =>
-      topic.id === 'bisection' || raceMode
-        ? solveBisection(parsedFn, paramA, paramB, 10)
-        : null,
+      topic.id === 'bisection' || raceMode ? solveBisection(parsedFn, paramA, paramB, 10) : null,
     [parsedFn, paramA, paramB, topic.id, raceMode]
   );
 
   const newtonResult = useMemo(
     () =>
-      topic.id === 'newton-raphson' || raceMode
-        ? solveNewtonRaphson(parsedFn, seedX0, 8)
-        : null,
+      topic.id === 'newton-raphson' || raceMode ? solveNewtonRaphson(parsedFn, seedX0, 8) : null,
     [parsedFn, seedX0, topic.id, raceMode]
   );
 
   const secantResult = useMemo(
-    () => (topic.id === 'secant' ? solveSecant(parsedFn, seedX0, seedX1, 8) : null),
-    [parsedFn, seedX0, seedX1, topic.id]
+    () => (topic.id === 'secant' || raceMode ? solveSecant(parsedFn, seedX0, seedX1, 8) : null),
+    [parsedFn, seedX0, seedX1, topic.id, raceMode]
+  );
+
+  const parsedGoldenFn = useMemo(() => parseUserFunction(goldenExpr), [goldenExpr]);
+  const goldenSteps = useMemo(
+    () =>
+      topic.visualizerType === 'optimization' && optMode === 'golden'
+        ? solveGoldenSection(parsedGoldenFn, goldenA, goldenB, 7)
+        : [],
+    [topic.visualizerType, optMode, parsedGoldenFn, goldenA, goldenB]
+  );
+
+  const sdSteps = useMemo(
+    () =>
+      topic.visualizerType === 'optimization' && optMode === 'steepest'
+        ? solveSteepestDescent2D(sdStart.x, sdStart.y, 7)
+        : [],
+    [topic.visualizerType, optMode, sdStart]
+  );
+
+  const nmFrames = useMemo(
+    () =>
+      topic.visualizerType === 'optimization' && optMode === 'nelder' ? solveNelderMead2D(8) : [],
+    [topic.visualizerType, optMode]
   );
 
   const quadResult = useMemo(
     () =>
-      topic.visualizerType === 'desmos-quadrature' && parsedFn.valid
+      topic.visualizerType === 'plot-quadrature' && parsedFn.valid
         ? solveQuadrature(parsedFn, paramA, paramB, quadN)
         : null,
     [parsedFn, paramA, paramB, quadN, topic.visualizerType]
   );
 
+  const sortedKnots = useMemo(() => [...knots].sort((a, b) => a.x - b.x), [knots]);
   const splineSegments = useMemo(
-    () => (topic.visualizerType === 'desmos-interp' ? computeNaturalCubicSpline(knots) : []),
-    [knots, topic.visualizerType]
+    () => (topic.visualizerType === 'plot-interp' ? computeNaturalCubicSpline(sortedKnots) : []),
+    [sortedKnots, topic.visualizerType]
   );
 
-  // Coordinate conversions
-  const toScreen = (x: number, y: number, w: number, h: number) => ({
-    px: ((x - view.xMin) / (view.xMax - view.xMin)) * w,
-    py: ((view.yMax - y) / (view.yMax - view.yMin)) * h,
-  });
+  const forwardDiffTable = useMemo(
+    () => (topic.id === 'newton-forward-backward' ? buildForwardDiffTable(sortedKnots) : []),
+    [topic.id, sortedKnots]
+  );
 
-  const toWorld = (px: number, py: number, w: number, h: number): Point2D => ({
-    x: view.xMin + (px / w) * (view.xMax - view.xMin),
-    y: view.yMax - (py / h) * (view.yMax - view.yMin),
-  });
+  const dividedDiffTable = useMemo(
+    () => (topic.id === 'lagrange-divided-difference' ? buildDividedDiffTable(sortedKnots) : []),
+    [topic.id, sortedKnots]
+  );
 
-  // Apply "Break It" preset
+  const toScreen = useCallback(
+    (x: number, y: number, w: number, h: number) => ({
+      px: ((x - view.xMin) / (view.xMax - view.xMin)) * w,
+      py: ((view.yMax - y) / (view.yMax - view.yMin)) * h,
+    }),
+    [view]
+  );
+
+  const toWorld = useCallback(
+    (px: number, py: number, w: number, h: number): Point2D => ({
+      x: view.xMin + (px / w) * (view.xMax - view.xMin),
+      y: view.yMax - (py / h) * (view.yMax - view.yMin),
+    }),
+    [view]
+  );
+
   const handleBreakIt = () => {
     if (!topic.breakPreset) return;
     setExpr(topic.breakPreset.expr);
@@ -192,10 +370,9 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     if (topic.breakPreset.x0 !== undefined) setSeedX0(topic.breakPreset.x0);
     if (topic.breakPreset.x1 !== undefined) setSeedX1(topic.breakPreset.x1);
     setStep(5);
-    setView({ xMin: -2.5, xMax: 4.5, yMin: -6, yMax: 8 });
+    setView({ xMin: -2.2, xMax: 4.2, yMin: -6, yMax: 8 });
   };
 
-  // Pointer interactions (Desmos pan + draggable handles)
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -205,11 +382,10 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     const w = rect.width;
     const h = rect.height;
 
-    // Check draggable knots in Interpolation mode
-    if (topic.visualizerType === 'desmos-interp') {
+    if (topic.visualizerType === 'plot-interp') {
       for (let i = 0; i < knots.length; i++) {
         const s = toScreen(knots[i].x, knots[i].y, w, h);
-        if (Math.hypot(px - s.px, py - s.py) < 14) {
+        if (Math.hypot(px - s.px, py - s.py) < 15) {
           dragStateRef.current = { mode: 'knot', knotIdx: i, startX: px, startY: py, origView: { ...view } };
           canvas.setPointerCapture(e.pointerId);
           return;
@@ -217,33 +393,39 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
       }
     }
 
-    // Check draggable x0 handle in Newton / Secant
+    if (topic.visualizerType === 'optimization' && optMode === 'steepest') {
+      const s = toScreen(sdStart.x, sdStart.y, w, h);
+      if (Math.hypot(px - s.px, py - s.py) < 16) {
+        dragStateRef.current = { mode: 'sd0', startX: px, startY: py, origView: { ...view } };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+
     if (topic.id === 'newton-raphson' || topic.id === 'secant') {
       const s = toScreen(seedX0, 0, w, h);
-      if (Math.hypot(px - s.px, py - s.py) < 15) {
+      if (Math.hypot(px - s.px, py - s.py) < 16) {
         dragStateRef.current = { mode: 'x0', startX: px, startY: py, origView: { ...view } };
         canvas.setPointerCapture(e.pointerId);
         return;
       }
     }
 
-    // Check draggable [a, b] handles in Bisection / Quadrature
-    if (topic.id === 'bisection' || topic.visualizerType === 'desmos-quadrature') {
+    if (topic.id === 'bisection' || topic.visualizerType === 'plot-quadrature') {
       const sa = toScreen(paramA, 0, w, h);
       const sb = toScreen(paramB, 0, w, h);
-      if (Math.hypot(px - sa.px, py - sa.py) < 14) {
+      if (Math.hypot(px - sa.px, py - sa.py) < 15) {
         dragStateRef.current = { mode: 'a', startX: px, startY: py, origView: { ...view } };
         canvas.setPointerCapture(e.pointerId);
         return;
       }
-      if (Math.hypot(px - sb.px, py - sb.py) < 14) {
+      if (Math.hypot(px - sb.px, py - sb.py) < 15) {
         dragStateRef.current = { mode: 'b', startX: px, startY: py, origView: { ...view } };
         canvas.setPointerCapture(e.pointerId);
         return;
       }
     }
 
-    // Default: smooth Desmos pan
     dragStateRef.current = { mode: 'pan', startX: px, startY: py, origView: { ...view } };
     canvas.setPointerCapture(e.pointerId);
   };
@@ -278,13 +460,18 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
       setParamA(Number(world.x.toFixed(2)));
     } else if (ds.mode === 'b') {
       setParamB(Number(world.x.toFixed(2)));
+    } else if (ds.mode === 'sd0') {
+      setSdStart({ x: Number(world.x.toFixed(2)), y: Number(world.y.toFixed(2)) });
     } else if (ds.mode === 'knot' && ds.knotIdx !== undefined) {
       setKnots((prev) =>
-        prev.map((pt, idx) =>
-          idx === ds.knotIdx
-            ? { x: Number(world.x.toFixed(2)), y: Number(world.y.toFixed(3)) }
-            : pt
-        )
+        prev.map((pt, idx) => {
+          if (idx !== ds.knotIdx) return pt;
+          let nextX = Number(world.x.toFixed(2));
+          // Prevent overlapping x with any other knot to keep Lagrange & splines well-posed
+          const tooClose = prev.some((other, oi) => oi !== idx && Math.abs(other.x - nextX) < 0.06);
+          if (tooClose) nextX = pt.x;
+          return { x: nextX, y: Number(world.y.toFixed(3)) };
+        })
       );
     }
   };
@@ -293,27 +480,12 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     dragStateRef.current.mode = 'none';
   };
 
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const px = e.clientX - rect.left;
-    const py = e.clientY - rect.top;
-    const world = toWorld(px, py, rect.width, rect.height);
-    const factor = e.deltaY > 0 ? 1.12 : 0.89;
-    setView((v) => ({
-      xMin: world.x + (v.xMin - world.x) * factor,
-      xMax: world.x + (v.xMax - world.x) * factor,
-      yMin: world.y + (v.yMin - world.y) * factor,
-      yMax: world.y + (v.yMax - world.y) * factor,
-    }));
-  };
-
   const zoomBy = (factor: number) => {
     setView((v) => {
       const cx = (v.xMin + v.xMax) / 2;
       const cy = (v.yMin + v.yMax) / 2;
+      const nextSpanX = (v.xMax - v.xMin) * factor;
+      if (nextSpanX < 0.05 || nextSpanX > 500) return v;
       return {
         xMin: cx + (v.xMin - cx) * factor,
         xMax: cx + (v.xMax - cx) * factor,
@@ -341,14 +513,12 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // Inset Chalkboard Canvas (#0E131B)
     ctx.fillStyle = '#0E131B';
     ctx.fillRect(0, 0, width, height);
 
     const mapX = (x: number) => ((x - view.xMin) / (view.xMax - view.xMin)) * width;
     const mapY = (y: number) => ((view.yMax - y) / (view.yMax - view.yMin)) * height;
 
-    // Adaptive Desmos-style Gridlines
     const niceStep = (range: number) => {
       const raw = range / 8;
       const pow10 = Math.pow(10, Math.floor(Math.log10(Math.max(1e-6, raw))));
@@ -393,7 +563,6 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
       }
     }
 
-    // Main Axes
     ctx.strokeStyle = '#475569';
     ctx.lineWidth = 1.5;
     const xAxisY = mapY(0);
@@ -411,7 +580,6 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
       ctx.stroke();
     }
 
-    // Helper: draw smooth curve
     const drawCurve = (fn: (x: number) => number, color: string, lw = 2.4, dash: number[] = []) => {
       ctx.strokeStyle = color;
       ctx.lineWidth = lw;
@@ -442,47 +610,26 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     /* --- MODE 1: TAYLOR SERIES & ERROR --- */
     if (topic.visualizerType === 'taylor-error') {
       if (parsedFn.valid) drawCurve(parsedFn.evaluate, '#38BDF8', 2.6);
-      // Taylor approximation around a = 0 for sin(x) or 1 - cos(x)
-      const taylorSin = (x: number, deg: number) => {
-        let sum = 0;
-        let fact = 1;
-        for (let k = 0; k <= deg; k++) {
-          if (k > 0) fact *= k;
-          if (k % 2 === 1) {
-            const sign = ((k - 1) / 2) % 2 === 0 ? 1 : -1;
-            sum += (sign * Math.pow(x, k)) / fact;
-          }
+      if (taylorApprox) {
+        drawCurve(taylorApprox.evaluate, '#FB923C', 2.2, [6, 4]);
+        const ca = mapX(taylorCenter);
+        const cy = mapY(parsedFn.valid ? parsedFn.evaluate(taylorCenter) : 0);
+        if (Number.isFinite(cy)) {
+          ctx.fillStyle = '#34D399';
+          ctx.beginPath();
+          ctx.arc(ca, cy, 5, 0, Math.PI * 2);
+          ctx.fill();
         }
-        return sum;
-      };
-      const taylorOneMinusCos = (x: number, deg: number) => {
-        let sum = 0;
-        let fact = 1;
-        for (let k = 1; k <= deg; k++) {
-          fact *= k;
-          if (k % 2 === 0) {
-            const sign = (k / 2) % 2 === 1 ? 1 : -1;
-            sum += (sign * Math.pow(x, k)) / fact;
-          }
-        }
-        return sum;
-      };
-      const approxFn =
-        topic.id === 'ieee754-errors'
-          ? (x: number) => taylorOneMinusCos(x, Math.max(2, taylorDegree))
-          : (x: number) => taylorSin(x, taylorDegree);
-
-      drawCurve(approxFn, '#FB923C', 2, [6, 4]);
-      ctx.fillStyle = '#FB923C';
-      ctx.font = '11px monospace';
-      ctx.fillText(`Taylor Polynomial P_${taylorDegree}(x)`, 14, 22);
+        ctx.fillStyle = '#FB923C';
+        ctx.font = '11px monospace';
+        ctx.fillText(`Taylor P${toSub(taylorDegree)}(x) centered at a = ${taylorCenter}`, 14, 22);
+      }
     }
 
-    /* --- MODE 2: ROOT FINDING (BISECTION / NEWTON / SECANT + RACE) --- */
-    if (topic.visualizerType === 'desmos-root' && parsedFn.valid) {
+    /* --- MODE 2: ROOT FINDING --- */
+    if (topic.visualizerType === 'plot-root' && parsedFn.valid) {
       drawCurve(parsedFn.evaluate, '#38BDF8', 2.6);
 
-      // Draw Bisection overlays
       if (bisectionResult && bisectionResult.steps.length > 0) {
         const visibleCount = Math.min(step + 1, bisectionResult.steps.length);
         for (let i = 0; i < visibleCount; i++) {
@@ -515,12 +662,11 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           if (isFocus) {
             ctx.fillStyle = '#34D399';
             ctx.font = '11px monospace';
-            ctx.fillText(`m_${s.n} = ${s.m.toFixed(4)}`, pm + 8, xAxisY - 10);
+            ctx.fillText(`m${toSub(s.n)} = ${s.m.toFixed(4)}`, pm + 8, Math.max(20, xAxisY - 14));
           }
         }
       }
 
-      // Draw Newton-Raphson tangents
       if (newtonResult && newtonResult.steps.length > 0) {
         const visibleCount = Math.min(step + 1, newtonResult.steps.length);
         for (let i = 0; i < visibleCount; i++) {
@@ -530,7 +676,6 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           const py = mapY(s.fxn);
           const pxNext = mapX(s.xNext);
 
-          // Vertical projection
           ctx.strokeStyle = isFocus ? 'rgba(148,163,184,0.75)' : 'rgba(148,163,184,0.25)';
           ctx.lineWidth = 1;
           ctx.setLineDash([3, 3]);
@@ -539,7 +684,6 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           ctx.lineTo(px, py);
           ctx.stroke();
 
-          // Tangent line
           ctx.strokeStyle = isFocus ? '#FB923C' : 'rgba(251, 146, 60, 0.35)';
           ctx.lineWidth = isFocus ? 2.2 : 1.2;
           ctx.setLineDash([6, 4]);
@@ -562,41 +706,33 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           if (isFocus) {
             ctx.fillStyle = '#34D399';
             ctx.font = '11px monospace';
-            ctx.fillText(`x_${s.n + 1} = ${s.xNext.toFixed(5)}`, pxNext + 8, xAxisY + 16);
+            ctx.fillText(`x${toSub(s.n + 1)} = ${s.xNext.toFixed(5)}`, Math.max(8, pxNext - 52), Math.min(height - 10, xAxisY + 26));
           }
         }
       }
 
-      // Draw Secant chords
-      if (secantResult && secantResult.steps.length > 0) {
+      if (secantResult && secantResult.steps.length > 0 && (topic.id === 'secant' || raceMode)) {
         const visibleCount = Math.min(step + 1, secantResult.steps.length);
         for (let i = 0; i < visibleCount; i++) {
           const s = secantResult.steps[i];
           const isFocus = hoveredRow !== null ? hoveredRow === i : i === visibleCount - 1;
-          const p0x = mapX(s.xPrev);
-          const p0y = mapY(s.fPrev);
-          const p1x = mapX(s.xCurr);
-          const p1y = mapY(s.fCurr);
-          const p2x = mapX(s.xNext);
-
-          ctx.strokeStyle = isFocus ? '#FB923C' : 'rgba(251, 146, 60, 0.35)';
+          ctx.strokeStyle = isFocus ? '#E879F9' : 'rgba(232, 121, 249, 0.35)';
           ctx.lineWidth = isFocus ? 2 : 1;
           ctx.setLineDash([5, 4]);
           ctx.beginPath();
-          ctx.moveTo(p0x, p0y);
-          ctx.lineTo(p1x, p1y);
-          ctx.lineTo(p2x, xAxisY);
+          ctx.moveTo(mapX(s.xPrev), mapY(s.fPrev));
+          ctx.lineTo(mapX(s.xCurr), mapY(s.fCurr));
+          ctx.lineTo(mapX(s.xNext), xAxisY);
           ctx.stroke();
           ctx.setLineDash([]);
 
-          ctx.fillStyle = '#34D399';
+          ctx.fillStyle = '#E879F9';
           ctx.beginPath();
-          ctx.arc(p2x, xAxisY, isFocus ? 5.5 : 3.5, 0, Math.PI * 2);
+          ctx.arc(mapX(s.xNext), xAxisY, isFocus ? 5 : 3.2, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // Draggable Handles on X-axis
       if (topic.id === 'newton-raphson' || topic.id === 'secant') {
         const sx0 = mapX(seedX0);
         ctx.fillStyle = '#FB923C';
@@ -608,7 +744,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
         ctx.stroke();
         ctx.fillStyle = '#F8FAFC';
         ctx.font = '10px monospace';
-        ctx.fillText(`drag x₀=${seedX0.toFixed(2)}`, sx0 - 26, xAxisY - 12);
+        ctx.fillText(`drag x₀=${seedX0.toFixed(2)}`, sx0 - 28, Math.max(14, xAxisY - 14));
       }
 
       if (topic.id === 'bisection') {
@@ -626,37 +762,41 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           ctx.stroke();
           ctx.fillStyle = '#F8FAFC';
           ctx.font = '10px monospace';
-          ctx.fillText(`${lbl}=${val.toFixed(2)}`, sx - 16, xAxisY + 22);
+          ctx.fillText(`${lbl}=${val.toFixed(2)}`, sx - 16, Math.min(height - 8, xAxisY + 22));
         }
       }
     }
 
     /* --- MODE 3: QUADRATURE & ROMBERG --- */
-    if (topic.visualizerType === 'desmos-quadrature' && parsedFn.valid) {
+    if (topic.visualizerType === 'plot-quadrature' && parsedFn.valid) {
       const a = Math.min(paramA, paramB);
       const b = Math.max(paramA, paramB);
       const h = (b - a) / quadN;
 
-      // Shaded area
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
-      ctx.beginPath();
-      ctx.moveTo(mapX(a), xAxisY);
-      for (let i = 0; i <= 120; i++) {
-        const x = a + (i / 120) * (b - a);
-        ctx.lineTo(mapX(x), mapY(parsedFn.evaluate(x)));
-      }
-      ctx.lineTo(mapX(b), xAxisY);
-      ctx.closePath();
-      ctx.fill();
-
-      drawCurve(parsedFn.evaluate, '#38BDF8', 2.6);
-
-      // Draw slices or Gauss nodes
       if (topic.id === 'gaussian-quadrature') {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(mapX(a), xAxisY);
+        for (let i = 0; i <= 120; i++) {
+          const x = a + (i / 120) * (b - a);
+          ctx.lineTo(mapX(x), mapY(parsedFn.evaluate(x)));
+        }
+        ctx.lineTo(mapX(b), xAxisY);
+        ctx.closePath();
+        ctx.fill();
+        drawCurve(parsedFn.evaluate, '#38BDF8', 2.6);
+
         const mid = (a + b) / 2;
         const half = (b - a) / 2;
-        const nodes = [-1 / Math.sqrt(3), 1 / Math.sqrt(3)].map((t) => mid + half * t);
-        nodes.forEach((nx, i) => {
+        const tNodes =
+          gaussPts === 1
+            ? [0]
+            : gaussPts === 2
+            ? [-1 / Math.sqrt(3), 1 / Math.sqrt(3)]
+            : [-Math.sqrt(3 / 5), 0, Math.sqrt(3 / 5)];
+
+        tNodes.forEach((t, i) => {
+          const nx = mid + half * t;
           const ny = parsedFn.evaluate(nx);
           ctx.strokeStyle = '#FB923C';
           ctx.lineWidth = 2;
@@ -675,8 +815,54 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           ctx.fillText(`G${i + 1}(${nx.toFixed(3)})`, mapX(nx) - 24, mapY(ny) - 10);
         });
       } else {
+        // Draw shaded Trapezoids or Simpson 1/3 Parabolas
+        if (quadMode === 'trapezoidal' || quadN % 2 !== 0) {
+          for (let i = 0; i < quadN; i++) {
+            const x0 = a + i * h;
+            const x1 = a + (i + 1) * h;
+            const y0 = parsedFn.evaluate(x0);
+            const y1 = parsedFn.evaluate(x1);
+            ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
+            ctx.beginPath();
+            ctx.moveTo(mapX(x0), xAxisY);
+            ctx.lineTo(mapX(x0), mapY(y0));
+            ctx.lineTo(mapX(x1), mapY(y1));
+            ctx.lineTo(mapX(x1), xAxisY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#FB923C';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(mapX(x0), mapY(y0));
+            ctx.lineTo(mapX(x1), mapY(y1));
+            ctx.stroke();
+          }
+        } else {
+          for (let i = 0; i < quadN; i += 2) {
+            const x0 = a + i * h;
+            const x1 = a + (i + 1) * h;
+            const x2 = a + (i + 2) * h;
+            const pts3: Point2D[] = [
+              { x: x0, y: parsedFn.evaluate(x0) },
+              { x: x1, y: parsedFn.evaluate(x1) },
+              { x: x2, y: parsedFn.evaluate(x2) },
+            ];
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
+            ctx.beginPath();
+            ctx.moveTo(mapX(x0), xAxisY);
+            for (let s = 0; s <= 24; s++) {
+              const sx = x0 + (s / 24) * (x2 - x0);
+              ctx.lineTo(mapX(sx), mapY(evalLagrange(pts3, sx)));
+            }
+            ctx.lineTo(mapX(x2), xAxisY);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        drawCurve(parsedFn.evaluate, '#38BDF8', 2.6);
         ctx.strokeStyle = '#FB923C';
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1.2;
         for (let i = 0; i <= quadN; i++) {
           const xi = a + i * h;
           const yi = parsedFn.evaluate(xi);
@@ -684,7 +870,6 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           ctx.moveTo(mapX(xi), xAxisY);
           ctx.lineTo(mapX(xi), mapY(yi));
           ctx.stroke();
-
           ctx.fillStyle = '#34D399';
           ctx.beginPath();
           ctx.arc(mapX(xi), mapY(yi), 3.5, 0, Math.PI * 2);
@@ -693,17 +878,46 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
       }
     }
 
-    /* --- MODE 4: INTERPOLATION & SPLINES (RUNGE VS CUBIC SPLINE) --- */
-    if (topic.visualizerType === 'desmos-interp') {
+    /* --- MODE 4: INTERPOLATION & SPLINES --- */
+    if (topic.visualizerType === 'plot-interp') {
       if (parsedFn.valid) drawCurve(parsedFn.evaluate, 'rgba(148,163,184,0.45)', 1.5, [4, 4]);
+      if (showLagrangeBasis && sortedKnots.length > 0) {
+        const colors = ['#A78BFA', '#F472B6', '#FBBF24', '#60A5FA', '#34D399', '#F87171'];
+        sortedKnots.forEach((_, idx) => {
+          drawCurve(
+            (x) => evalLagrangeBasis(sortedKnots, idx, x),
+            colors[idx % colors.length],
+            1.2,
+            [3, 3]
+          );
+        });
+      }
+      if (showLinearSpline && sortedKnots.length > 1) {
+        drawCurve((x) => evalLinearSpline(sortedKnots, x), '#FBBF24', 1.8, [5, 3]);
+      }
       if (showLagrange) {
-        drawCurve((x) => evalLagrange(knots, x), '#FB923C', 2.2);
+        drawCurve((x) => evalLagrange(sortedKnots, x), '#FB923C', 2.2);
       }
       if (showSpline && splineSegments.length > 0) {
         drawCurve((x) => evalNaturalCubicSpline(splineSegments, x), '#34D399', 2.5);
       }
 
-      // Draggable Knots
+      // Query point x*
+      const qy = showSpline && splineSegments.length > 0 ? evalNaturalCubicSpline(splineSegments, evalX) : evalLagrange(sortedKnots, evalX);
+      if (Number.isFinite(qy)) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(mapX(evalX), xAxisY);
+        ctx.lineTo(mapX(evalX), mapY(qy));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath();
+        ctx.arc(mapX(evalX), mapY(qy), 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       knots.forEach((pt, idx) => {
         const px = mapX(pt.x);
         const py = mapY(pt.y);
@@ -716,61 +930,123 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
         ctx.stroke();
         ctx.fillStyle = '#CBD5E1';
         ctx.font = '10px monospace';
-        ctx.fillText(`P${idx}`, px + 8, py - 6);
+        ctx.fillText(`P${toSub(idx)}`, px + 8, py - 6);
       });
     }
 
-    /* --- MODE 5: 2D OPTIMIZATION (STEEPEST DESCENT CONTOURS) --- */
+    /* --- MODE 5: OPTIMIZATION (1D GOLDEN / 2D STEEPEST DESCENT / NELDER-MEAD) --- */
     if (topic.visualizerType === 'optimization') {
-      const cx = mapX(0);
-      const cy = mapY(0);
-      const pxPerUnitX = width / (view.xMax - view.xMin);
-      const pxPerUnitY = height / (view.yMax - view.yMin);
+      if (optMode === 'golden' && parsedGoldenFn.valid) {
+        drawCurve(parsedGoldenFn.evaluate, '#38BDF8', 2.6);
+        if (goldenSteps.length > 0) {
+          const s = goldenSteps[Math.min(step, goldenSteps.length - 1)];
+          const pa = mapX(s.a);
+          const pb = mapX(s.b);
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.12)';
+          ctx.fillRect(pa, 0, pb - pa, height);
+          for (const [vx, lbl, col] of [
+            [s.x1, 'x₁', '#FB923C'],
+            [s.x2, 'x₂', '#34D399'],
+          ] as [number, string, string][]) {
+            const pvx = mapX(vx);
+            const pvy = mapY(parsedGoldenFn.evaluate(vx));
+            ctx.strokeStyle = col;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(pvx, height);
+            ctx.lineTo(pvx, pvy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(pvx, pvy, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillText(`${lbl}=${vx.toFixed(2)}`, pvx + 5, pvy - 8);
+          }
+        }
+      } else {
+        const cx = mapX(0);
+        const cy = mapY(0);
+        const pxPerUnitX = width / (view.xMax - view.xMin);
+        const pxPerUnitY = height / (view.yMax - view.yMin);
 
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-      ctx.lineWidth = 1.3;
-      for (let c = 2; c <= 20; c += 3) {
-        const rx = Math.sqrt(2 * c) * pxPerUnitX;
-        const ry = Math.sqrt((2 / 5) * c) * pxPerUnitY;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      const pts = [
-        { x: 5, y: 1 },
-        { x: 3.3333, y: -0.6667 },
-        { x: 1.1111, y: 0.2222 },
-        { x: 0.7407, y: -0.1481 },
-        { x: 0.2469, y: 0.0494 },
-        { x: 0.0823, y: -0.0165 },
-        { x: 0.0274, y: 0.0055 },
-      ];
-
-      ctx.fillStyle = '#34D399';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
-      ctx.fill();
-
-      const maxIdx = Math.min(step, pts.length - 2);
-      for (let i = 0; i <= maxIdx; i++) {
-        const p1 = pts[i];
-        const p2 = pts[i + 1];
-        ctx.strokeStyle = i === maxIdx ? '#FB923C' : 'rgba(251, 146, 60, 0.55)';
-        ctx.lineWidth = i === maxIdx ? 2.5 : 1.5;
-        ctx.beginPath();
-        ctx.moveTo(mapX(p1.x), mapY(p1.y));
-        ctx.lineTo(mapX(p2.x), mapY(p2.y));
-        ctx.stroke();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.lineWidth = 1.3;
+        for (let c = 2; c <= 20; c += 3) {
+          const rx = Math.sqrt(2 * c) * pxPerUnitX;
+          const ry = Math.sqrt((2 / 5) * c) * pxPerUnitY;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
 
         ctx.fillStyle = '#34D399';
         ctx.beginPath();
-        ctx.arc(mapX(p1.x), mapY(p1.y), 4, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
         ctx.fill();
+
+        if (optMode === 'steepest') {
+          const maxIdx = Math.min(step, Math.max(0, sdSteps.length - 2));
+          for (let i = 0; i <= maxIdx && i + 1 < sdSteps.length; i++) {
+            const p1 = sdSteps[i];
+            const p2 = sdSteps[i + 1];
+            ctx.strokeStyle = i === maxIdx ? '#FB923C' : 'rgba(251, 146, 60, 0.55)';
+            ctx.lineWidth = i === maxIdx ? 2.5 : 1.5;
+            ctx.beginPath();
+            ctx.moveTo(mapX(p1.x), mapY(p1.y));
+            ctx.lineTo(mapX(p2.x), mapY(p2.y));
+            ctx.stroke();
+
+            ctx.fillStyle = '#34D399';
+            ctx.beginPath();
+            ctx.arc(mapX(p1.x), mapY(p1.y), 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Draggable X0 handle
+          const sx0 = mapX(sdStart.x);
+          const sy0 = mapY(sdStart.y);
+          ctx.fillStyle = '#FB923C';
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx0, sy0, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#F8FAFC';
+          ctx.font = '10px monospace';
+          ctx.fillText(`drag X₀(${sdStart.x.toFixed(1)}, ${sdStart.y.toFixed(1)})`, sx0 + 10, sy0 - 8);
+        } else if (optMode === 'nelder' && nmFrames.length > 0) {
+          const fr = nmFrames[Math.min(step, nmFrames.length - 1)];
+          ctx.strokeStyle = '#FB923C';
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.18)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(mapX(fr.best.x), mapY(fr.best.y));
+          ctx.lineTo(mapX(fr.good.x), mapY(fr.good.y));
+          ctx.lineTo(mapX(fr.worst.x), mapY(fr.worst.y));
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          for (const [pt, lbl, col] of [
+            [fr.best, 'B', '#34D399'],
+            [fr.good, 'G', '#38BDF8'],
+            [fr.worst, 'W', '#F87171'],
+          ] as [Point2D, string, string][]) {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(mapX(pt.x), mapY(pt.y), 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillText(lbl, mapX(pt.x) + 6, mapY(pt.y) - 6);
+          }
+          ctx.fillStyle = '#F8FAFC';
+          ctx.font = '11px monospace';
+          ctx.fillText(`Simplex Step ${fr.k}: ${fr.action}`, 14, 22);
+        }
       }
     }
 
-    // Hover Crosshair
     if (hoverCoords) {
       const hx = mapX(hoverCoords.x);
       const hy = mapY(hoverCoords.y);
@@ -787,11 +1063,16 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     ctx.restore();
   }, [
     view,
+    canvasTick,
     parsedFn,
+    taylorApprox,
+    taylorCenter,
+    taylorDegree,
     topic.id,
     topic.visualizerType,
     step,
     hoveredRow,
+    raceMode,
     bisectionResult,
     newtonResult,
     secantResult,
@@ -799,26 +1080,36 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     paramB,
     seedX0,
     quadN,
-    taylorDegree,
+    quadMode,
+    gaussPts,
     knots,
+    sortedKnots,
     showLagrange,
     showSpline,
+    showLinearSpline,
+    showLagrangeBasis,
+    evalX,
     splineSegments,
+    optMode,
+    sdStart,
+    sdSteps,
+    parsedGoldenFn,
+    goldenSteps,
+    nmFrames,
     hoverCoords,
   ]);
 
   return (
     <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
-      {/* Interactive Expression & Controls Bar */}
       <div className="px-5 py-4 border-b border-[var(--border-subtle)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
-              Interactive Desmos-Style Sandbox
+              Interactive Graph &amp; Step-by-Step Solver
             </h3>
-            <p className="text-xs text-[var(--ink-muted)] mt-0.5 flex items-center gap-1.5">
-              <Move className="w-3 h-3" />
-              Drag to pan, scroll to zoom, and drag orange points directly on the graph.
+            <p className="text-sm text-[var(--ink-secondary)] mt-0.5 flex items-center gap-1.5">
+              <Move className="w-3.5 h-3.5 shrink-0" />
+              Drag to pan, scroll over the graph to zoom cleanly, or drag orange control points directly.
             </p>
           </div>
 
@@ -835,7 +1126,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
               </button>
             )}
 
-            {topic.visualizerType === 'desmos-root' && (
+            {topic.visualizerType === 'plot-root' && (
               <button
                 type="button"
                 onClick={() => setRaceMode((r) => !r)}
@@ -846,7 +1137,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                 }`}
               >
                 <GitCompare className="w-3.5 h-3.5" />
-                {raceMode ? 'Racing: Bisection vs Newton' : 'Race Methods'}
+                {raceMode ? 'Comparing Methods' : 'Compare Speeds'}
               </button>
             )}
 
@@ -863,7 +1154,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
               onClick={() => setStep((s) => (s < 7 ? s + 1 : 0))}
               className="px-3 py-1.5 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] font-medium text-xs transition-colors flex items-center gap-1"
             >
-              Step (n &rarr; n+1)
+              Next Step
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
             <button
@@ -877,7 +1168,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           </div>
         </div>
 
-        {/* Arbitrary Equation Input + Live KaTeX Preview */}
+        {/* Expression Input + Live KaTeX Preview */}
         {topic.visualizerType !== 'optimization' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
             <div className="lg:col-span-6 flex items-center gap-2">
@@ -916,9 +1207,71 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           </div>
         )}
 
-        {/* Contextual Sliders & Controls */}
+        {/* Optimization Sub-Mode Tabs */}
+        {topic.visualizerType === 'optimization' && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex flex-wrap rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5 text-xs font-mono">
+              {([
+                ['steepest', '2D Steepest Descent'],
+                ['golden', '1D Golden Section'],
+                ['nelder', '2D Nelder-Mead Simplex'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setOptMode(key);
+                    setStep(4);
+                  }}
+                  className={`px-3 py-1.5 rounded-[4px] transition-colors ${
+                    optMode === key
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {optMode === 'golden' && (
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                <span>f(x) =</span>
+                <input
+                  type="text"
+                  value={goldenExpr}
+                  onChange={(e) => setGoldenExpr(e.target.value)}
+                  className="w-36 px-2.5 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]"
+                />
+                <span>[a, b]:</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={goldenA}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (Number.isFinite(n)) setGoldenA(n);
+                  }}
+                  className="w-16 px-2 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]"
+                />
+                <input
+                  type="number"
+                  step="0.5"
+                  value={goldenB}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (Number.isFinite(n)) setGoldenB(n);
+                  }}
+                  className="w-16 px-2 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Contextual Parameters */}
         <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums pt-1">
-          {(topic.id === 'bisection' || topic.visualizerType === 'desmos-quadrature' || raceMode) && (
+          {(topic.id === 'bisection' || topic.visualizerType === 'plot-quadrature' || raceMode) && (
             <>
               <label className="flex items-center gap-2 text-[var(--ink-secondary)]">
                 a:
@@ -926,7 +1279,10 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                   type="number"
                   step="0.25"
                   value={paramA}
-                  onChange={(e) => setParamA(Number(e.target.value))}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (Number.isFinite(n)) setParamA(n);
+                  }}
                   className="w-20 px-2 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
                 />
               </label>
@@ -936,7 +1292,10 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                   type="number"
                   step="0.25"
                   value={paramB}
-                  onChange={(e) => setParamB(Number(e.target.value))}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (Number.isFinite(n)) setParamB(n);
+                  }}
                   className="w-20 px-2 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
                 />
               </label>
@@ -945,61 +1304,127 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
 
           {(topic.id === 'newton-raphson' || topic.id === 'secant' || raceMode) && (
             <label className="flex items-center gap-2 text-[var(--ink-secondary)]">
-              x&#8320;:
+              x₀:
               <input
                 type="number"
                 step="0.1"
                 value={seedX0}
-                onChange={(e) => setSeedX0(Number(e.target.value))}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n)) setSeedX0(n);
+                }}
                 className="w-20 px-2 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
               />
             </label>
           )}
 
-          {topic.id === 'secant' && (
+          {(topic.id === 'secant' || raceMode) && (
             <label className="flex items-center gap-2 text-[var(--ink-secondary)]">
-              x&#8321;:
+              x₁:
               <input
                 type="number"
                 step="0.1"
                 value={seedX1}
-                onChange={(e) => setSeedX1(Number(e.target.value))}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n)) setSeedX1(n);
+                }}
                 className="w-20 px-2 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
               />
             </label>
           )}
 
-          {topic.visualizerType === 'desmos-quadrature' && topic.id !== 'gaussian-quadrature' && (
-            <label className="flex items-center gap-2 text-[var(--ink-secondary)]">
-              Slices n = {quadN}:
-              <input
-                type="range"
-                min={2}
-                max={18}
-                step={1}
-                value={quadN}
-                onChange={(e) => setQuadN(Number(e.target.value))}
-                className="accent-[var(--accent)]"
-              />
-            </label>
+          {topic.visualizerType === 'plot-quadrature' && topic.id !== 'gaussian-quadrature' && (
+            <>
+              <label className="flex items-center gap-2 text-[var(--ink-secondary)]">
+                Slices n = {quadN}:
+                <input
+                  type="range"
+                  min={2}
+                  max={18}
+                  step={1}
+                  value={quadN}
+                  onChange={(e) => setQuadN(Number(e.target.value))}
+                  className="accent-[var(--accent)]"
+                />
+              </label>
+              <div className="inline-flex rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setQuadMode('trapezoidal')}
+                  className={`px-2 py-0.5 rounded ${
+                    quadMode === 'trapezoidal'
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                      : 'text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  Trapezoids
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuadMode('simpson13')}
+                  className={`px-2 py-0.5 rounded ${
+                    quadMode === 'simpson13'
+                      ? 'bg-[var(--converged)] text-white'
+                      : 'text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  Simpson Parabolas
+                </button>
+              </div>
+            </>
+          )}
+
+          {topic.id === 'gaussian-quadrature' && (
+            <div className="inline-flex rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5">
+              {([1, 2, 3] as const).map((pts) => (
+                <button
+                  key={pts}
+                  type="button"
+                  onClick={() => setGaussPts(pts)}
+                  className={`px-2.5 py-1 rounded ${
+                    gaussPts === pts
+                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
+                      : 'text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  {pts}-Point Gauss
+                </button>
+              ))}
+            </div>
           )}
 
           {topic.visualizerType === 'taylor-error' && (
-            <label className="flex items-center gap-2 text-[var(--ink-secondary)]">
-              Taylor Degree n = {taylorDegree}:
-              <input
-                type="range"
-                min={1}
-                max={11}
-                step={2}
-                value={taylorDegree}
-                onChange={(e) => setTaylorDegree(Number(e.target.value))}
-                className="accent-[var(--accent)]"
-              />
-            </label>
+            <>
+              <label className="flex items-center gap-2 text-[var(--ink-secondary)]">
+                Degree n = {taylorDegree}:
+                <input
+                  type="range"
+                  min={1}
+                  max={7}
+                  step={1}
+                  value={taylorDegree}
+                  onChange={(e) => setTaylorDegree(Number(e.target.value))}
+                  className="accent-[var(--accent)]"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-[var(--ink-secondary)]">
+                Center a:
+                <input
+                  type="number"
+                  step="0.5"
+                  value={taylorCenter}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    if (Number.isFinite(n)) setTaylorCenter(n);
+                  }}
+                  className="w-16 px-2 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
+                />
+              </label>
+            </>
           )}
 
-          {topic.visualizerType === 'desmos-interp' && (
+          {topic.visualizerType === 'plot-interp' && (
             <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-1.5 text-[var(--accent)] cursor-pointer">
                 <input
@@ -1007,7 +1432,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                   checked={showLagrange}
                   onChange={(e) => setShowLagrange(e.target.checked)}
                 />
-                Lagrange Polynomial (Orange)
+                Lagrange Polynomial
               </label>
               <label className="flex items-center gap-1.5 text-[var(--converged)] cursor-pointer">
                 <input
@@ -1015,11 +1440,39 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                   checked={showSpline}
                   onChange={(e) => setShowSpline(e.target.checked)}
                 />
-                Natural Cubic Spline (Emerald)
+                Natural Cubic Spline
+              </label>
+              <label className="flex items-center gap-1.5 text-amber-500 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showLinearSpline}
+                  onChange={(e) => setShowLinearSpline(e.target.checked)}
+                />
+                Linear Spline
+              </label>
+              <label className="flex items-center gap-1.5 text-purple-400 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showLagrangeBasis}
+                  onChange={(e) => setShowLagrangeBasis(e.target.checked)}
+                />
+                Basis Lᵢ(x)
+              </label>
+              <label className="flex items-center gap-1.5 text-[var(--ink-secondary)]">
+                Evaluate at x* = {evalX.toFixed(2)}:
+                <input
+                  type="range"
+                  min={sortedKnots[0]?.x ?? -1}
+                  max={sortedKnots[sortedKnots.length - 1]?.x ?? 1}
+                  step={0.05}
+                  value={evalX}
+                  onChange={(e) => setEvalX(Number(e.target.value))}
+                  className="accent-[var(--accent)] w-24"
+                />
               </label>
               <button
                 type="button"
-                onClick={() => setKnots(DEFAULT_INTERP_POINTS)}
+                onClick={() => setKnots(sampleKnotsForTopic(topic))}
                 className="px-2.5 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               >
                 Reset Knots
@@ -1028,12 +1481,12 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           )}
         </div>
 
-        {/* Auto Method Recommender for Arbitrary Root Equations */}
-        {topic.visualizerType === 'desmos-root' && recommendations.recommendations.length > 0 && (
+        {/* Method Recommender */}
+        {topic.visualizerType === 'plot-root' && recommendations.recommendations.length > 0 && (
           <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2 text-xs">
             <span className="font-mono text-[11px] text-[var(--ink-muted)] flex items-center gap-1 mr-1">
               <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
-              Solvable via:
+              Solvable with:
             </span>
             {recommendations.recommendations.map((rec) => (
               <button
@@ -1063,15 +1516,15 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
         )}
       </div>
 
-      {/* Inset Chalkboard Canvas */}
+      {/* Interactive Plot Canvas */}
       <div className="p-4 sm:p-5 bg-[var(--bg-workspace)] space-y-4">
         <div className="rounded-md overflow-hidden border border-[var(--plot-border)] bg-[var(--plot-bg)]">
           <div className="px-4 py-2 bg-[var(--plot-header)] border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
-            <span className="text-slate-400">
+            <span className="text-slate-300">
               Domain [{view.xMin.toFixed(1)}, {view.xMax.toFixed(1)}] &middot;{' '}
               {hoverCoords
                 ? `Cursor (${hoverCoords.x.toFixed(2)}, ${hoverCoords.y.toFixed(2)})`
-                : '60 FPS Interactive Canvas'}
+                : 'Scroll to zoom · Drag to pan'}
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -1079,6 +1532,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                 onClick={() => zoomBy(0.8)}
                 className="p-1 rounded hover:bg-slate-800 text-slate-300"
                 title="Zoom In"
+                aria-label="Zoom In"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
@@ -1087,14 +1541,16 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                 onClick={() => zoomBy(1.25)}
                 className="p-1 rounded hover:bg-slate-800 text-slate-300"
                 title="Zoom Out"
+                aria-label="Zoom Out"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => setView({ xMin: -2.0, xMax: 4.5, yMin: -6.0, yMax: 8.0 })}
+                onClick={() => setView(getDefaultViewport(topic))}
                 className="p-1 rounded hover:bg-slate-800 text-slate-300"
                 title="Reset Viewport"
+                aria-label="Reset Viewport"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -1110,37 +1566,157 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
               handlePointerUp();
               setHoverCoords(null);
             }}
-            onWheel={handleWheel}
             className="w-full h-[300px] sm:h-[360px] block cursor-crosshair touch-none"
           />
         </div>
 
-        {/* Live Auto-Generated Convergence / Quadrature Tables (Bidirectionally Coupled!) */}
-        {topic.id === 'bisection' && bisectionResult && (
+        {/* Taylor Expansion Formula Display (Topic 1.1) */}
+        {topic.id === 'taylor-rolle-mvt' && taylorApprox && (
+          <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2">
+            <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
+              Live Taylor Polynomial Approximation around a = {taylorCenter}:
+            </div>
+            <div className="px-3 py-2 rounded bg-[var(--formula-bg)] border border-[var(--border-subtle)] overflow-x-auto text-[var(--formula-ink)]">
+              <MathView math={`P_{${taylorDegree}}(x) = ${taylorApprox.polyTex}`} block />
+            </div>
+          </div>
+        )}
+
+        {/* IEEE-754 32-Bit Inspector & Cancellation Table (Topic 1.2) */}
+        {topic.id === 'ieee754-errors' && (
+          <div className="space-y-4">
+            <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[var(--ink-primary)]">
+                  <Cpu className="w-4 h-4 text-[var(--accent)]" />
+                  IEEE-754 Single-Precision (32-bit) Bit Inspector
+                </div>
+                <div className="flex items-center gap-2 text-xs font-mono">
+                  <span>Decimal Value:</span>
+                  <input
+                    type="text"
+                    value={ieeeInput}
+                    onChange={(e) => setIeeeInput(e.target.value)}
+                    className="w-32 px-2.5 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs font-mono">
+                <div className="p-2.5 rounded border border-[var(--danger-border)] bg-[var(--danger-soft)]">
+                  <div className="text-[11px] text-[var(--danger)]">Sign (1 bit)</div>
+                  <div className="text-base font-bold tracking-widest mt-0.5">{ieeeBreakdown.signBit}</div>
+                </div>
+                <div className="p-2.5 rounded border border-[var(--accent-border)] bg-[var(--accent-soft)]">
+                  <div className="text-[11px] text-[var(--accent)]">
+                    Exponent (8 bits, bias 127 → e = {ieeeBreakdown.unbiasedExponent})
+                  </div>
+                  <div className="text-base font-bold tracking-widest mt-0.5">{ieeeBreakdown.exponentBits}</div>
+                </div>
+                <div className="p-2.5 rounded border border-[var(--converged-border)] bg-[var(--converged-soft)]">
+                  <div className="text-[11px] text-[var(--converged)]">Mantissa / Fraction (23 bits)</div>
+                  <div className="text-xs sm:text-sm font-bold tracking-wider mt-1 break-all">
+                    {ieeeBreakdown.mantissaBits}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[var(--ink-secondary)]">
+                <span>Hex Word: <strong>{ieeeBreakdown.hex}</strong></span>
+                <span>Stored 32-bit Float: <strong>{ieeeBreakdown.stored32}</strong></span>
+                <span>Rounding Error: <strong className="text-[var(--accent)]">{ieeeBreakdown.absError.toExponential(3)}</strong></span>
+              </div>
+            </div>
+
+            <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2.5 overflow-x-auto">
+              <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
+                Catastrophic Cancellation Live Demo: 1 − cos(x) vs. 2 sin²(x/2) in 32-bit Float
+              </div>
+              <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
+                    <th className="py-2 pr-3">x</th>
+                    <th className="py-2 pr-3">Exact (64-bit)</th>
+                    <th className="py-2 pr-3 text-[var(--danger)]">Direct 1 − cos(x) (32-bit)</th>
+                    <th className="py-2 pr-3 text-[var(--converged)]">Stable 2 sin²(x/2) (32-bit)</th>
+                    <th className="py-2 text-[var(--danger)]">Naive Rel. Error</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {cancellationRows.map((r) => (
+                    <tr key={r.x}>
+                      <td className="py-2 pr-3">{r.x}</td>
+                      <td className="py-2 pr-3">{r.exact64.toExponential(5)}</td>
+                      <td className="py-2 pr-3 text-[var(--danger)]">{r.naive32.toExponential(5)}</td>
+                      <td className="py-2 pr-3 text-[var(--converged)] font-semibold">{r.stable32.toExponential(5)}</td>
+                      <td className="py-2 text-[var(--danger)] font-semibold">
+                        {(r.naiveRelErr * 100).toFixed(2)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Race Mode Side-by-Side Comparison Table */}
+        {raceMode && bisectionResult && newtonResult && secantResult && (
+          <div className="rounded-md border border-[var(--converged-border)] bg-[var(--bg-surface)] p-4 space-y-3 overflow-x-auto">
+            <div className="text-xs font-mono font-semibold text-[var(--converged)]">
+              Convergence Speed Race (Same Equation, Step-by-Step Comparison)
+            </div>
+            <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
+                  <th className="py-2 pr-3">Iter</th>
+                  <th className="py-2 pr-3">Bisection xₘ</th>
+                  <th className="py-2 pr-3 text-[var(--converged)]">Newton xₙ₊₁</th>
+                  <th className="py-2 text-purple-400">Secant xₙ₊₁</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {[0, 1, 2, 3, 4, 5].map((idx) => (
+                  <tr key={idx}>
+                    <td className="py-1.5 pr-3 text-[var(--ink-muted)]">{idx + 1}</td>
+                    <td className="py-1.5 pr-3">
+                      {bisectionResult.steps[idx] ? bisectionResult.steps[idx].m.toFixed(6) : '—'}
+                    </td>
+                    <td className="py-1.5 pr-3 text-[var(--converged)] font-semibold">
+                      {newtonResult.steps[idx] ? newtonResult.steps[idx].xNext.toFixed(6) : '—'}
+                    </td>
+                    <td className="py-1.5 text-purple-400">
+                      {secantResult.steps[idx] ? secantResult.steps[idx].xNext.toFixed(6) : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Live Convergence Tables (Root Finding) */}
+        {topic.id === 'bisection' && bisectionResult && !raceMode && (
           <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
               <span className="font-semibold text-[var(--ink-secondary)]">
-                Live Bisection Convergence Table (hover any row to highlight on graph)
+                Live Bisection Table (hover a row to highlight on graph)
               </span>
-              <span
-                className={
-                  bisectionResult.converged ? 'text-[var(--converged)]' : 'text-[var(--accent)]'
-                }
-              >
+              <span className={bisectionResult.converged ? 'text-[var(--converged)]' : 'text-[var(--danger)]'}>
                 {bisectionResult.status}
               </span>
             </div>
             {bisectionResult.steps.length > 0 && (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
+                <table className="w-full text-left text-xs font-mono tabular-nums border-collapse min-w-[460px]">
                   <thead>
                     <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
                       <th className="py-2 pr-3">n</th>
                       <th className="py-2 pr-3">a</th>
                       <th className="py-2 pr-3">b</th>
-                      <th className="py-2 pr-3">Midpoint x_m</th>
-                      <th className="py-2 pr-3">f(x_m)</th>
-                      <th className="py-2">Error |e_n|</th>
+                      <th className="py-2 pr-3">Midpoint xₘ</th>
+                      <th className="py-2 pr-3">f(xₘ)</th>
+                      <th className="py-2">Error |eₙ|</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -1154,12 +1730,10 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                         }`}
                       >
                         <td className="py-2 pr-3 text-[var(--ink-muted)]">{row.n}</td>
-                        <td className="py-2 pr-3">{row.a.toFixed(5)}</td>
-                        <td className="py-2 pr-3">{row.b.toFixed(5)}</td>
-                        <td className="py-2 pr-3 text-[var(--converged)] font-semibold">
-                          {row.m.toFixed(6)}
-                        </td>
-                        <td className="py-2 pr-3">{row.fm.toFixed(5)}</td>
+                        <td className="py-2 pr-3">{row.a.toFixed(4)}</td>
+                        <td className="py-2 pr-3">{row.b.toFixed(4)}</td>
+                        <td className="py-2 pr-3 text-[var(--converged)] font-semibold">{row.m.toFixed(5)}</td>
+                        <td className="py-2 pr-3">{row.fm.toFixed(4)}</td>
                         <td className="py-2 text-[var(--accent)]">{row.error.toExponential(2)}</td>
                       </tr>
                     ))}
@@ -1170,30 +1744,26 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           </div>
         )}
 
-        {topic.id === 'newton-raphson' && newtonResult && (
+        {topic.id === 'newton-raphson' && newtonResult && !raceMode && (
           <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
               <span className="font-semibold text-[var(--ink-secondary)]">
-                Live Quadratic Convergence Log (hover any row to highlight tangent)
+                Live Newton-Raphson Table (hover a row to highlight tangent)
               </span>
-              <span
-                className={
-                  newtonResult.converged ? 'text-[var(--converged)]' : 'text-[var(--danger)]'
-                }
-              >
+              <span className={newtonResult.converged ? 'text-[var(--converged)]' : 'text-[var(--danger)]'}>
                 {newtonResult.status}
               </span>
             </div>
             {newtonResult.steps.length > 0 && (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
+                <table className="w-full text-left text-xs font-mono tabular-nums border-collapse min-w-[460px]">
                   <thead>
                     <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
                       <th className="py-2 pr-3">n</th>
-                      <th className="py-2 pr-3">x_n</th>
-                      <th className="py-2 pr-3">f(x_n)</th>
-                      <th className="py-2 pr-3">f&apos;(x_n)</th>
-                      <th className="py-2 pr-3">x_&#123;n+1&#125;</th>
+                      <th className="py-2 pr-3">xₙ</th>
+                      <th className="py-2 pr-3">f(xₙ)</th>
+                      <th className="py-2 pr-3">f&apos;(xₙ)</th>
+                      <th className="py-2 pr-3">xₙ₊₁</th>
                       <th className="py-2">Error |&Delta;x|</th>
                     </tr>
                   </thead>
@@ -1208,12 +1778,10 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                         }`}
                       >
                         <td className="py-2 pr-3 text-[var(--ink-muted)]">{row.n}</td>
-                        <td className="py-2 pr-3">{row.xn.toFixed(6)}</td>
-                        <td className="py-2 pr-3">{row.fxn.toFixed(5)}</td>
-                        <td className="py-2 pr-3">{row.dfxn.toFixed(5)}</td>
-                        <td className="py-2 pr-3 text-[var(--converged)] font-semibold">
-                          {row.xNext.toFixed(6)}
-                        </td>
+                        <td className="py-2 pr-3">{row.xn.toFixed(5)}</td>
+                        <td className="py-2 pr-3">{row.fxn.toFixed(4)}</td>
+                        <td className="py-2 pr-3">{row.dfxn.toFixed(4)}</td>
+                        <td className="py-2 pr-3 text-[var(--converged)] font-semibold">{row.xNext.toFixed(5)}</td>
                         <td className="py-2 text-[var(--accent)]">{row.error.toExponential(2)}</td>
                       </tr>
                     ))}
@@ -1224,29 +1792,23 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           </div>
         )}
 
-        {topic.id === 'secant' && secantResult && (
+        {topic.id === 'secant' && secantResult && !raceMode && (
           <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-              <span className="font-semibold text-[var(--ink-secondary)]">
-                Live Secant Convergence Log
-              </span>
-              <span
-                className={
-                  secantResult.converged ? 'text-[var(--converged)]' : 'text-[var(--danger)]'
-                }
-              >
+              <span className="font-semibold text-[var(--ink-secondary)]">Live Secant Iteration Table</span>
+              <span className={secantResult.converged ? 'text-[var(--converged)]' : 'text-[var(--danger)]'}>
                 {secantResult.status}
               </span>
             </div>
             {secantResult.steps.length > 0 && (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
+                <table className="w-full text-left text-xs font-mono tabular-nums border-collapse min-w-[420px]">
                   <thead>
                     <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
                       <th className="py-2 pr-3">n</th>
-                      <th className="py-2 pr-3">x_&#123;n-1&#125;</th>
-                      <th className="py-2 pr-3">x_n</th>
-                      <th className="py-2 pr-3">x_&#123;n+1&#125;</th>
+                      <th className="py-2 pr-3">xₙ₋₁</th>
+                      <th className="py-2 pr-3">xₙ</th>
+                      <th className="py-2 pr-3">xₙ₊₁</th>
                       <th className="py-2">Error</th>
                     </tr>
                   </thead>
@@ -1263,9 +1825,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                         <td className="py-2 pr-3 text-[var(--ink-muted)]">{row.n}</td>
                         <td className="py-2 pr-3">{row.xPrev.toFixed(5)}</td>
                         <td className="py-2 pr-3">{row.xCurr.toFixed(5)}</td>
-                        <td className="py-2 pr-3 text-[var(--converged)] font-semibold">
-                          {row.xNext.toFixed(6)}
-                        </td>
+                        <td className="py-2 pr-3 text-[var(--converged)] font-semibold">{row.xNext.toFixed(5)}</td>
                         <td className="py-2 text-[var(--accent)]">{row.error.toExponential(2)}</td>
                       </tr>
                     ))}
@@ -1276,55 +1836,247 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           </div>
         )}
 
-        {topic.visualizerType === 'desmos-quadrature' && quadResult && (
-          <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-              <span className="font-semibold text-[var(--ink-secondary)]">
-                Live Quadrature Comparison on [{Math.min(paramA, paramB)}, {Math.max(paramA, paramB)}]
-              </span>
-              <span className="text-[var(--converged)] tabular-nums">
-                Reference Exact &approx; {quadResult.reference.toFixed(6)}
-              </span>
+        {/* Optimization Tables */}
+        {topic.visualizerType === 'optimization' && optMode === 'steepest' && sdSteps.length > 0 && (
+          <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2.5 overflow-x-auto">
+            <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
+              Steepest Descent Steps on f(x, y) = 0.5x² + 2.5y² from X₀ = ({sdStart.x.toFixed(2)}, {sdStart.y.toFixed(2)})
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs font-mono tabular-nums">
-              <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
-                <span className="text-[11px] text-[var(--ink-muted)] block">Trapezoidal</span>
-                <span className="font-semibold text-[var(--ink-primary)]">
-                  {quadResult.trapezoidal.toFixed(6)}
+            <table className="w-full text-left text-xs font-mono tabular-nums border-collapse min-w-[460px]">
+              <thead>
+                <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
+                  <th className="py-2 pr-3">k</th>
+                  <th className="py-2 pr-3">xₖ</th>
+                  <th className="py-2 pr-3">yₖ</th>
+                  <th className="py-2 pr-3">&nabla;f = (x, 5y)</th>
+                  <th className="py-2 pr-3">Optimal &alpha;ₖ</th>
+                  <th className="py-2">f(Xₖ)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {sdSteps.map((s) => (
+                  <tr key={s.k}>
+                    <td className="py-1.5 pr-3 text-[var(--ink-muted)]">{s.k}</td>
+                    <td className="py-1.5 pr-3">{s.x.toFixed(4)}</td>
+                    <td className="py-1.5 pr-3">{s.y.toFixed(4)}</td>
+                    <td className="py-1.5 pr-3">({s.gx.toFixed(3)}, {s.gy.toFixed(3)})</td>
+                    <td className="py-1.5 pr-3 text-[var(--accent)]">{s.alpha.toFixed(4)}</td>
+                    <td className="py-1.5 text-[var(--converged)] font-semibold">{s.fVal.toFixed(5)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {topic.visualizerType === 'optimization' && optMode === 'golden' && goldenSteps.length > 0 && (
+          <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2.5 overflow-x-auto">
+            <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
+              Golden Section 1D Minimization Log (&tau; = 0.618034)
+            </div>
+            <table className="w-full text-left text-xs font-mono tabular-nums border-collapse min-w-[520px]">
+              <thead>
+                <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
+                  <th className="py-2 pr-3">k</th>
+                  <th className="py-2 pr-3">[a, b]</th>
+                  <th className="py-2 pr-3">x₁</th>
+                  <th className="py-2 pr-3">x₂</th>
+                  <th className="py-2 pr-3">f(x₁) vs f(x₂)</th>
+                  <th className="py-2">Decision</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border-subtle)]">
+                {goldenSteps.map((s) => (
+                  <tr key={s.k}>
+                    <td className="py-1.5 pr-3 text-[var(--ink-muted)]">{s.k}</td>
+                    <td className="py-1.5 pr-3">[{s.a.toFixed(3)}, {s.b.toFixed(3)}]</td>
+                    <td className="py-1.5 pr-3">{s.x1.toFixed(3)}</td>
+                    <td className="py-1.5 pr-3">{s.x2.toFixed(3)}</td>
+                    <td className="py-1.5 pr-3">{s.fx1.toFixed(2)} vs {s.fx2.toFixed(2)}</td>
+                    <td className="py-1.5 text-[var(--converged)]">{s.decision}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Interpolation Live Tables & Evaluation Readout */}
+        {topic.visualizerType === 'plot-interp' && (
+          <div className="space-y-4">
+            <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums">
+              <span>Evaluated at x* = <strong>{evalX.toFixed(2)}</strong>:</span>
+              <span>Lagrange P(x*) = <strong className="text-[var(--accent)]">{evalLagrange(sortedKnots, evalX).toFixed(4)}</strong></span>
+              <span>Cubic Spline S(x*) = <strong className="text-[var(--converged)]">{evalNaturalCubicSpline(splineSegments, evalX).toFixed(4)}</strong></span>
+              {parsedFn.valid && (
+                <span>True f(x*) = <strong>{parsedFn.evaluate(evalX).toFixed(4)}</strong></span>
+              )}
+            </div>
+
+            {topic.id === 'newton-forward-backward' && forwardDiffTable.length > 0 && (
+              <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2 overflow-x-auto">
+                <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
+                  Live Forward Difference Table (from current knots)
+                </div>
+                <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
+                  <thead>
+                    <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
+                      <th className="py-1.5 pr-3">xᵢ</th>
+                      <th className="py-1.5 pr-3">yᵢ</th>
+                      <th className="py-1.5 pr-3">&Delta;y</th>
+                      <th className="py-1.5 pr-3">&Delta;&sup2;y</th>
+                      <th className="py-1.5">&Delta;&sup3;y</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {sortedKnots.map((pt, r) => (
+                      <tr key={r}>
+                        <td className="py-1.5 pr-3 text-[var(--ink-muted)]">{pt.x.toFixed(2)}</td>
+                        <td className="py-1.5 pr-3">{pt.y.toFixed(4)}</td>
+                        <td className="py-1.5 pr-3 text-[var(--accent)]">
+                          {forwardDiffTable[1]?.[r] !== undefined ? forwardDiffTable[1][r].toFixed(4) : ''}
+                        </td>
+                        <td className="py-1.5 pr-3 text-[var(--converged)]">
+                          {forwardDiffTable[2]?.[r] !== undefined ? forwardDiffTable[2][r].toFixed(4) : ''}
+                        </td>
+                        <td className="py-1.5">
+                          {forwardDiffTable[3]?.[r] !== undefined ? forwardDiffTable[3][r].toFixed(4) : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {topic.id === 'lagrange-divided-difference' && dividedDiffTable.length > 0 && (
+              <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2 overflow-x-auto">
+                <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
+                  Live Newton Divided Difference Table (works for uneven spacing)
+                </div>
+                <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
+                  <thead>
+                    <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
+                      <th className="py-1.5 pr-3">xᵢ</th>
+                      <th className="py-1.5 pr-3">f[xᵢ]</th>
+                      <th className="py-1.5 pr-3">1st Div. Diff</th>
+                      <th className="py-1.5 pr-3">2nd Div. Diff</th>
+                      <th className="py-1.5">3rd Div. Diff</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {sortedKnots.map((pt, r) => (
+                      <tr key={r}>
+                        <td className="py-1.5 pr-3 text-[var(--ink-muted)]">{pt.x.toFixed(2)}</td>
+                        <td className="py-1.5 pr-3">{pt.y.toFixed(4)}</td>
+                        <td className="py-1.5 pr-3 text-[var(--accent)]">
+                          {dividedDiffTable[1]?.[r] !== undefined ? dividedDiffTable[1][r].toFixed(4) : ''}
+                        </td>
+                        <td className="py-1.5 pr-3 text-[var(--converged)]">
+                          {dividedDiffTable[2]?.[r] !== undefined ? dividedDiffTable[2][r].toFixed(4) : ''}
+                        </td>
+                        <td className="py-1.5">
+                          {dividedDiffTable[3]?.[r] !== undefined ? dividedDiffTable[3][r].toFixed(4) : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Quadrature Comparison + Romberg Table */}
+        {topic.visualizerType === 'plot-quadrature' && quadResult && (
+          <div className="space-y-4">
+            <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <span className="font-semibold text-[var(--ink-secondary)]">
+                  Live Quadrature Comparison on [{Math.min(paramA, paramB)}, {Math.max(paramA, paramB)}]
+                </span>
+                <span className="text-[var(--converged)] tabular-nums">
+                  Reference Exact &approx; {quadResult.reference.toFixed(6)}
                 </span>
               </div>
-              <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
-                <span className="text-[11px] text-[var(--ink-muted)] block">Simpson 1/3</span>
-                <span className="font-semibold text-[var(--converged)]">
-                  {quadResult.simpson13 !== null ? quadResult.simpson13.toFixed(6) : 'Needs even n'}
-                </span>
-              </div>
-              <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
-                <span className="text-[11px] text-[var(--ink-muted)] block">Simpson 3/8</span>
-                <span className="font-semibold text-[var(--accent)]">
-                  {quadResult.simpson38 !== null ? quadResult.simpson38.toFixed(6) : 'Needs n % 3 = 0'}
-                </span>
-              </div>
-              <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
-                <span className="text-[11px] text-[var(--ink-muted)] block">Gauss 2-Pt</span>
-                <span className="font-semibold text-[var(--ink-primary)]">
-                  {quadResult.gauss2.toFixed(6)}
-                </span>
-              </div>
-              <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
-                <span className="text-[11px] text-[var(--ink-muted)] block">Gauss 3-Pt</span>
-                <span className="font-semibold text-[var(--converged)]">
-                  {quadResult.gauss3.toFixed(6)}
-                </span>
+              <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs font-mono tabular-nums">
+                <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
+                  <span className="text-[11px] text-[var(--ink-muted)] block">Trapezoidal</span>
+                  <span className="font-semibold">{quadResult.trapezoidal.toFixed(6)}</span>
+                </div>
+                <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
+                  <span className="text-[11px] text-[var(--ink-muted)] block">Simpson 1/3</span>
+                  <span className="font-semibold text-[var(--converged)]">
+                    {quadResult.simpson13 !== null ? quadResult.simpson13.toFixed(6) : 'Needs even n'}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
+                  <span className="text-[11px] text-[var(--ink-muted)] block">Simpson 3/8</span>
+                  <span className="font-semibold text-[var(--accent)]">
+                    {quadResult.simpson38 !== null ? quadResult.simpson38.toFixed(6) : 'Needs n % 3=0'}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
+                  <span className="text-[11px] text-[var(--ink-muted)] block">Gauss 1-Pt</span>
+                  <span className="font-semibold">{quadResult.gauss1.toFixed(6)}</span>
+                </div>
+                <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
+                  <span className="text-[11px] text-[var(--ink-muted)] block">Gauss 2-Pt</span>
+                  <span className="font-semibold">{quadResult.gauss2.toFixed(6)}</span>
+                </div>
+                <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
+                  <span className="text-[11px] text-[var(--ink-muted)] block">Gauss 3-Pt</span>
+                  <span className="font-semibold text-[var(--converged)]">{quadResult.gauss3.toFixed(6)}</span>
+                </div>
               </div>
             </div>
+
+            {topic.id === 'romberg' && quadResult.romberg.length > 0 && (
+              <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2.5 overflow-x-auto">
+                <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
+                  Live Romberg Triangular Extrapolation Table (each column boosts accuracy!)
+                </div>
+                <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
+                  <thead>
+                    <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">
+                      <th className="py-1.5 pr-3">Slices</th>
+                      <th className="py-1.5 pr-3">R(j, 0) Trap O(h&sup2;)</th>
+                      <th className="py-1.5 pr-3">R(j, 1) O(h&#8308;)</th>
+                      <th className="py-1.5 pr-3">R(j, 2) O(h&#8310;)</th>
+                      <th className="py-1.5">R(j, 3) O(h&#8312;)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]">
+                    {quadResult.romberg.map((row, j) => (
+                      <tr key={j}>
+                        <td className="py-1.5 pr-3 text-[var(--ink-muted)]">n = {Math.pow(2, j)}</td>
+                        {[0, 1, 2, 3].map((k) => (
+                          <td
+                            key={k}
+                            className={`py-1.5 pr-3 ${
+                              j === 3 && k === 3
+                                ? 'text-[var(--converged)] font-bold'
+                                : row[k] !== undefined
+                                ? 'text-[var(--ink-primary)]'
+                                : 'text-[var(--ink-muted)]'
+                            }`}
+                          >
+                            {row[k] !== undefined ? row[k].toFixed(6) : '—'}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 
         {topic.breakPreset && (
-          <div className="text-xs text-[var(--ink-muted)] flex items-center gap-2">
+          <div className="text-xs text-[var(--ink-secondary)] flex items-center gap-2">
             <Flame className="w-3.5 h-3.5 text-[var(--danger)] shrink-0" />
-            <RichMathText text={`Failure Lab: ${topic.breakPreset.description}`} />
+            <RichMathText text={`Failure Case: ${topic.breakPreset.description}`} />
           </div>
         )}
       </div>

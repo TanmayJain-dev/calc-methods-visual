@@ -27,10 +27,10 @@ export interface BreakPreset {
 
 export type VisualizerType =
   | 'taylor-error'
-  | 'desmos-root'
+  | 'plot-root'
   | 'optimization'
-  | 'desmos-interp'
-  | 'desmos-quadrature'
+  | 'plot-interp'
+  | 'plot-quadrature'
   | 'linear-algebra'
   | 'ode-lab'
   | 'pde-lab';
@@ -219,7 +219,7 @@ export const TOPICS: MethodTopic[] = [
     title: 'Bisection Method (Interval Halving)',
     category: 'Root Finding (Bracketing)',
     orderOfConvergence: 'Linear ($p = 1$)',
-    visualizerType: 'desmos-root',
+    visualizerType: 'plot-root',
     defaultExpr: 'x^3 - 4*x - 9',
     intuition:
       'Like binary search for continuous functions: if $f(a)$ and $f(b)$ have opposite signs, a root is trapped between them — cut the interval in half every step.',
@@ -299,7 +299,7 @@ export const TOPICS: MethodTopic[] = [
     title: 'Newton-Raphson Method',
     category: 'Root Finding (Open Method)',
     orderOfConvergence: 'Quadratic ($p = 2$)',
-    visualizerType: 'desmos-root',
+    visualizerType: 'plot-root',
     defaultExpr: 'x^3 - 2*x - 5',
     intuition:
       'Slide down the tangent line at your current guess until it hits the $x$-axis — each step roughly doubles the number of correct decimal digits.',
@@ -375,7 +375,7 @@ export const TOPICS: MethodTopic[] = [
     title: 'Secant Method',
     category: 'Root Finding (Derivative-Free)',
     orderOfConvergence: 'Superlinear ($p \\approx 1.618$)',
-    visualizerType: 'desmos-root',
+    visualizerType: 'plot-root',
     defaultExpr: 'x - exp(-x)',
     intuition:
       'Newton-Raphson without calculus: approximate the tangent slope using a straight chord through the last two points.',
@@ -524,7 +524,7 @@ export const TOPICS: MethodTopic[] = [
     title: "Polynomial Interpolation Error & Runge's Phenomenon",
     category: 'Interpolation Theory',
     orderOfConvergence: 'Error $\\propto \\frac{f^{(n+1)}(\\xi)}{(n+1)!}\\prod(x-x_i)$',
-    visualizerType: 'desmos-interp',
+    visualizerType: 'plot-interp',
     defaultExpr: '1 / (1 + 25*x^2)',
     intuition:
       'Fitting a single high-degree polynomial through too many evenly spaced points makes the curve whip violently near the edges — that is Runge\'s Phenomenon.',
@@ -593,7 +593,7 @@ export const TOPICS: MethodTopic[] = [
     title: 'Finite Differences & Gregory-Newton Forward / Backward',
     category: 'Equal-Interval Interpolation',
     orderOfConvergence: 'Exact for degree $\\le n$',
-    visualizerType: 'desmos-interp',
+    visualizerType: 'plot-interp',
     defaultExpr: 'sin(x)',
     intuition:
       'When data points are evenly spaced by step $h$, finite differences act like discrete derivatives — use Forward near the start of the table and Backward near the end.',
@@ -658,7 +658,7 @@ export const TOPICS: MethodTopic[] = [
     title: "Lagrange & Newton's Divided Differences",
     category: 'Unequal-Interval Interpolation',
     orderOfConvergence: 'Unique degree-$n$ polynomial',
-    visualizerType: 'desmos-interp',
+    visualizerType: 'plot-interp',
     defaultExpr: 'cos(x)',
     intuition:
       'Build custom "switch" polynomials $L_i(x)$ that equal $1$ at node $x_i$ and $0$ at every other node — works for any uneven spacing.',
@@ -723,7 +723,7 @@ export const TOPICS: MethodTopic[] = [
     title: "Newton-Cotes: Trapezoidal, Simpson's 1/3 & 3/8",
     category: 'Numerical Integration',
     orderOfConvergence: 'Trap $O(h^2)$ | Simpson $O(h^4)$',
-    visualizerType: 'desmos-quadrature',
+    visualizerType: 'plot-quadrature',
     defaultExpr: '1 / (1 + x^2)',
     intuition:
       'Slice the area under a curve into strips: straight tops give the Trapezoidal rule, while curved parabolic arches (Simpson 1/3) slash the error by orders of magnitude.',
@@ -788,7 +788,7 @@ export const TOPICS: MethodTopic[] = [
     title: 'Romberg Integration (Richardson Extrapolation)',
     category: 'Accelerated Quadrature',
     orderOfConvergence: '$O(h^2) \\to O(h^4) \\to O(h^6) \\to O(h^{2k+2})$',
-    visualizerType: 'desmos-quadrature',
+    visualizerType: 'plot-quadrature',
     defaultExpr: '1 / (1 + x^2)',
     intuition:
       'Combine two cheap Trapezoidal estimates ($h$ and $h/2$) in the exact ratio that cancels their $O(h^2)$ error — magically jumping to $O(h^4)$, $O(h^6)$, and beyond.',
@@ -848,7 +848,7 @@ export const TOPICS: MethodTopic[] = [
     title: 'Gaussian Quadrature (Gauss-Legendre)',
     category: 'Optimal-Node Integration',
     orderOfConvergence: 'Exact for degree $\\le 2n - 1$',
-    visualizerType: 'desmos-quadrature',
+    visualizerType: 'plot-quadrature',
     defaultExpr: 'exp(-x^2)',
     intuition:
       'Instead of forcing equally spaced points, choose BOTH the sample locations $t_i$ and weights $w_i$ optimally — just 2 points integrate any cubic polynomial with zero error!',
@@ -1154,7 +1154,7 @@ export const TOPICS: MethodTopic[] = [
     title: 'Spline Approximation: Linear, Quadratic, Natural Cubic & B-Splines',
     category: 'Piecewise Curve Fitting',
     orderOfConvergence: 'Natural Cubic: $O(h^4)$',
-    visualizerType: 'desmos-interp',
+    visualizerType: 'plot-interp',
     defaultExpr: '1 / (1 + 25*x^2)',
     intuition:
       'Instead of one brittle high-degree polynomial, stitch flexible low-degree cubic pieces together with matching slope and curvature — just like a draftsman\'s wooden spline.',

@@ -20,10 +20,20 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "CalcMethods • Interactive Computational Methods Studio",
+  title: "CalcMethods • Computational Methods Exam & Visual Studio",
   description:
-    "Complete 4-unit interactive visual learning studio for Computational Methods & Numerical Analysis — explore theory, enter any equation, interact with Desmos-style graphs, and inspect step-by-step convergence tables.",
+    "Learn Computational Methods from scratch — plain-English intuition, interactive graphs, step-by-step hand calculations, exam answer templates, and solved university PYQs across Units 1–4.",
 };
+
+const THEME_INIT_SCRIPT = `
+(function() {
+  try {
+    var saved = window.localStorage.getItem('calcmethods-theme');
+    var t = (saved === 'dark' || saved === 'light') ? saved : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+`;
 
 export default function RootLayout({
   children,
@@ -37,6 +47,9 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col bg-[var(--bg-workspace)] text-[var(--ink-primary)]">
         {children}
       </body>
