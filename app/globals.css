@@ -1,26 +1,136 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-theme="light"] {
+  --bg-workspace: #F7F5EE;
+  --bg-surface: #FAF8F3;
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #F1EDE2;
+  --border-main: #D5CFC0;
+  --border-subtle: #E6E1D4;
+
+  --ink-primary: #161A20;
+  --ink-secondary: #47505E;
+  --ink-muted: #6A7280;
+
+  /* Inset chalkboard plot stays dark in Light mode for razor-sharp curves */
+  --plot-bg: #0E131B;
+  --plot-header: #0B1018;
+  --plot-border: #1E293B;
+
+  /* Semantic accents */
+  --accent: #C2410C;
+  --accent-hover: #9A3412;
+  --accent-ink: #FFFFFF;
+  --accent-soft: rgba(194, 65, 12, 0.08);
+  --accent-border: rgba(194, 65, 12, 0.45);
+
+  --converged: #0F766E;
+  --converged-soft: rgba(15, 118, 110, 0.08);
+  --converged-border: rgba(15, 118, 110, 0.28);
+
+  --danger: #B91C1C;
+  --danger-soft: rgba(185, 28, 28, 0.06);
+  --danger-border: rgba(185, 28, 28, 0.25);
+
+  --fn-sky: #0369A1;
+  --vec-amber: #C2410C;
+  --root-emerald: #0F766E;
+
+  --formula-bg: #FFFFFF;
+  --formula-ink: #161A20;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg-workspace: #090D14;
+  --bg-surface: #0E141E;
+  --bg-elevated: #131B28;
+  --bg-subtle: #0B1018;
+  --border-main: #1E293B;
+  --border-subtle: #162032;
+
+  --ink-primary: #F1F5F9;
+  --ink-secondary: #94A3B8;
+  --ink-muted: #64748B;
+
+  --plot-bg: #090D14;
+  --plot-header: #0C121C;
+  --plot-border: #1E293B;
+
+  --accent: #FB923C;
+  --accent-hover: #EA580C;
+  --accent-ink: #090D14;
+  --accent-soft: rgba(251, 146, 60, 0.12);
+  --accent-border: rgba(251, 146, 60, 0.45);
+
+  --converged: #34D399;
+  --converged-soft: rgba(52, 211, 153, 0.10);
+  --converged-border: rgba(52, 211, 153, 0.28);
+
+  --danger: #F87171;
+  --danger-soft: rgba(248, 113, 113, 0.08);
+  --danger-border: rgba(248, 113, 113, 0.28);
+
+  --fn-sky: #38BDF8;
+  --vec-amber: #FB923C;
+  --root-emerald: #34D399;
+
+  --formula-bg: #090D14;
+  --formula-ink: #38BDF8;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--bg-workspace);
+  --color-foreground: var(--ink-primary);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-newsreader);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background-color: var(--bg-workspace);
+  color: var(--ink-primary);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-workspace);
+  color: var(--ink-primary);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+/* Enforce tabular numerals across convergence tables and numeric readouts */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* KaTeX theme-aware legibility */
+.katex {
+  font-size: 1.04em;
+  color: inherit;
+}
+
+.katex-display {
+  margin: 0.25rem 0;
+}
+
+/* Subtle custom scrollbars matching active studio theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-surface);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-main);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
 }

@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, BookOpen, AlertCircle } from 'lucide-react';
+import { ChevronDown, ChevronUp, BookOpen } from 'lucide-react';
 import { MathView } from './MathView';
+import { RichMathText } from './RichMathText';
 
 interface DerivationStep {
   title: string;
@@ -19,40 +20,55 @@ export function DerivationDrawer({ title, steps }: DerivationDrawerProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="rounded-xl border border-white/10 bg-slate-900/40 backdrop-blur-md overflow-hidden transition-all">
+    <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden transition-colors">
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-4 text-left hover:bg-white/5 transition"
+        aria-expanded={isOpen}
+        className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left hover:bg-[var(--bg-subtle)] transition-colors"
       >
-        <div className="flex items-center gap-2.5">
-          <BookOpen className="w-4 h-4 text-sky-400" />
-          <span className="text-sm font-semibold text-white">University Theory Proof & Derivation</span>
-          <span className="text-xs text-zinc-400 font-normal">({title})</span>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <BookOpen className="w-4 h-4 text-[var(--accent)] shrink-0" />
+          <div className="min-w-0">
+            <span className="font-serif text-base font-semibold text-[var(--ink-primary)] block sm:inline">
+              Mathematical Proof &amp; Derivation
+            </span>
+            <span className="text-xs text-[var(--ink-muted)] sm:ml-2 block sm:inline truncate">
+              <RichMathText text={title} />
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-2 text-xs text-zinc-400">
-          <span>{isOpen ? 'Collapse Proof' : 'View Step-by-Step Proof'}</span>
+        <div className="flex items-center gap-1.5 text-xs font-mono text-[var(--ink-secondary)] shrink-0">
+          <span>{isOpen ? 'Hide Proof' : 'Expand Proof'}</span>
           {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </div>
       </button>
 
       {isOpen && (
-        <div className="p-4 pt-0 border-t border-white/5 space-y-4 text-sm">
+        <div className="px-5 py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-workspace)] space-y-3.5">
           {steps.map((step, idx) => (
-            <div key={idx} className="p-3 rounded-lg bg-zinc-950/70 border border-white/5">
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="w-5 h-5 rounded-full bg-sky-500/20 text-sky-400 text-xs flex items-center justify-center font-mono">
-                  {idx + 1}
+            <div
+              key={idx}
+              className="p-4 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] space-y-2.5"
+            >
+              <div className="flex items-baseline gap-2.5">
+                <span className="font-mono text-xs font-semibold text-[var(--accent)] tabular-nums shrink-0">
+                  0{idx + 1}.
                 </span>
-                <h5 className="font-medium text-zinc-200 text-xs">{step.title}</h5>
+                <h5 className="font-medium text-sm text-[var(--ink-primary)]">
+                  <RichMathText text={step.title} />
+                </h5>
               </div>
-              <div className="my-2 p-2.5 rounded bg-black/40 text-center overflow-x-auto text-sky-300">
+              <div className="px-3.5 py-2.5 rounded-md bg-[var(--formula-bg)] border border-[var(--border-subtle)] text-center overflow-x-auto text-[var(--formula-ink)]">
                 <MathView math={step.latex} block />
               </div>
-              <p className="text-xs text-zinc-400 leading-relaxed">{step.explanation}</p>
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                <RichMathText text={step.explanation} />
+              </p>
             </div>
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }

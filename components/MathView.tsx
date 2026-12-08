@@ -1,14 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
-
-declare global {
-  interface Window {
-    katex?: {
-      render: (tex: string, element: HTMLElement, options?: Record<string, unknown>) => void;
-    };
-  }
-}
+import React, { useMemo } from 'react';
+import katex from 'katex';
 
 interface MathViewProps {
   math: string;
@@ -17,33 +10,31 @@ interface MathViewProps {
 }
 
 export function MathView({ math, block = false, className = '' }: MathViewProps) {
-  const containerRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    const render = () => {
-      if (!active || !containerRef.current) return;
-      if (typeof window !== 'undefined' && window.katex) {
-        try {
-          window.katex.render(math, containerRef.current, {
-            displayMode: block,
-            throwOnError: false,
-          });
-        } catch {
-          if (containerRef.current) containerRef.current.innerText = math;
-        }
-      } else {
-        setTimeout(render, 100);
-      }
-    };
-
-    render();
-
-    return () => {
-      active = false;
-    };
+  const html = useMemo(() => {
+    try {
+      return katex.renderToString(math, {
+        displayMode: block,
+        throwOnError: false,
+        strict: 'ignore',
+        trust: false,
+      });
+    } catch {
+      return '';
+    }
   }, [math, block]);
 
-  return <span ref={containerRef} className={`inline-block ${className}`}>{math}</span>;
+  if (!html) {
+    return (
+      <span className={`font-mono text-current ${className}`}>
+        {math}
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`${block ? 'block w-full text-center' : 'inline-block align-baseline'} text-current ${className}`}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Newsreader } from "next/font/google";
+import "katex/dist/katex.min.css";
 import "./globals.css";
-import { KatexLoader } from "../components/KatexLoader";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,9 +13,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
 export const metadata: Metadata = {
-  title: "CalcMethods Visual • ES-201 Units 1 & 2 Exam Engine",
-  description: "Interactive visual learning engine and past year question solver for Computational Methods (ES-201) at GGSIPU / MAIT.",
+  title: "CalcMethods • Interactive Computational Methods Studio",
+  description:
+    "Complete 4-unit interactive visual learning studio for Computational Methods & Numerical Analysis — explore theory, enter any equation, interact with Desmos-style graphs, and inspect step-by-step convergence tables.",
 };
 
 export default function RootLayout({
@@ -26,12 +33,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
+      data-theme="light"
+      className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <head>
-        <KatexLoader />
-      </head>
-      <body className="min-h-full flex flex-col bg-[#09090b] text-zinc-100">{children}</body>
+      <body className="min-h-full flex flex-col bg-[var(--bg-workspace)] text-[var(--ink-primary)]">
+        {children}
+      </body>
     </html>
   );
 }

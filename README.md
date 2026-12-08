@@ -1,36 +1,24 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CalcMethods — Interactive Computational Methods Studio
 
-## Getting Started
+A 100% client-side, Desmos-inspired interactive learning studio for **Computational Methods & Numerical Analysis** covering all 4 units:
 
-First, run the development server:
+1. **Unit 1 — Errors, Roots & Optimization**: Taylor Series, Rolle's/MVT, IEEE-754 Arithmetic & Catastrophic Cancellation, Bisection, Newton-Raphson, Secant, Golden Section, Steepest Descent, Nelder-Mead.
+2. **Unit 2 — Interpolation & Integration**: Polynomial Interpolation Error & Runge's Phenomenon, Finite Differences, Gregory-Newton Forward/Backward, Lagrange & Divided Differences, Trapezoidal, Simpson's 1/3 & 3/8, Romberg Extrapolation, Gaussian Quadrature.
+3. **Unit 3 — Linear Systems, Eigenvalues & Splines**: Gauss Elimination with Partial Pivoting, Gauss-Jordan, Doolittle/Crout/Cholesky LU Factorization, Power Method Eigenvector Visualizer, Linear/Quadratic/Natural Cubic & B-Splines.
+4. **Unit 4 — ODEs & PDEs**: Picard, Taylor, Euler, Modified Euler (Heun), Classical RK4, Predictor-Corrector (Adams-Bashforth-Moulton & Milne), and Finite Difference PDEs (Heat, Wave, Laplace).
+
+## Key Highlights
+- **Arbitrary Equation Solver (`mathjs`)**: Enter any $f(x)$ or $dy/dx = f(x, y)$ with live KaTeX preview, automatic symbolic differentiation, and instant method recommendations.
+- **Desmos-Style 60 FPS Canvas**: Click-drag pan, cursor-centered scroll zoom, draggable $x_0$, $[a, b]$, and spline knots, plus one-click **"Break It"** failure-mode labs.
+- **Zero-Flicker Local KaTeX**: Bundled directly via npm (`katex`) so formulas and symbols never render as raw LaTeX.
+- **Dual Studio Themes**: Euler Ivory Studio (Light default) and Precision Chalkboard (Dark).
+- **Zero Backend Required**: All numerical algorithms, symbolic derivatives, and simulations execute locally in the browser at 60 FPS — ideal for **Vercel Free Tier** with zero cold starts and unlimited concurrent students.
+
+## Local Development & Vercel Deployment
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+To deploy live on **Vercel**, push this repository to GitHub and import it in Vercel — no environment variables, databases, or backend servers are required.
