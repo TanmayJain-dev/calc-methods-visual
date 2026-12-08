@@ -156,13 +156,13 @@ export const TOPIC_GUIDES: Record<string, TopicGuide> = {
     examSteps: [
       'Write $f(x)$ and carefully differentiate $f\'(x)$ **before** starting calculations (switch calculator to **RAD** if trig functions appear!).',
       'Write the iteration formula: $x_{n+1} = x_n - \\frac{f(x_n)}{f\'(x_n)}$. (For $N^{1/k}$ roots, convert to $f(x) = x^k - N = 0$ first!).',
-      'Pick $x_0$ where $f(x_0)$ is close to $0$ and $f\'(x_0) \\ne 0$, then show a clean table `[n | x_n | f(x_n) | f\'(x_n) | x_{n+1}]` until consecutive values match to desired decimals.',
+      'Pick $x_0$ where $f(x_0)$ is close to $0$ and $f\'(x_0) \\ne 0$, then show a clean table `n | xₙ | f(xₙ) | f\'(xₙ) | xₙ₊₁` until consecutive values match to desired decimals.',
     ],
     videos: [
       {
         title: 'Order of Convergence: Newton-Raphson Method',
         channel: 'Dr. Harish Garg',
-        tag: 'Exam Proof ($p=2$)',
+        tag: 'Exam Proof (p = 2)',
         youtubeId: 'WDrkNWMpiyQ',
         searchUrl: 'https://www.youtube.com/results?search_query=Newton+Raphson+method+Gajendra+Purohit',
       },
