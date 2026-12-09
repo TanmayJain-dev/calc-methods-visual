@@ -121,7 +121,7 @@ export function AheadPromoWidget({
       {/* Gentle Hanging Balloon / Lantern Medallion attached cleanly under active navbar */}
       {!balloonDismissed && (
         <div
-          className="fixed top-[92px] md:top-14 right-3 sm:right-8 z-25 flex flex-col items-center pointer-events-none select-none"
+          className="fixed top-[92px] md:top-14 right-3 md:right-5 z-25 flex flex-col items-center pointer-events-none select-none"
           aria-label="AheadOfficial Course Offer"
         >
           {/* Thin top string hanging down from navbar */}
@@ -133,7 +133,7 @@ export function AheadPromoWidget({
               type="button"
               onClick={() => setPopoverOpen((prev) => !prev)}
               title="Full IPU Courses on AheadOfficial • Click for AHDGARV discount code"
-              className="w-9 h-9 md:w-11 md:h-11 rounded-full bg-gradient-to-br from-[#0A1C4A] via-[#0B2E96] to-[#061233] border-2 border-[#26C6F9]/75 shadow-[0_8px_24px_rgba(11,46,150,0.45)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform motion-safe:animate-[aheadSway_4.5s_ease-in-out_infinite]"
+              className="w-9 h-9 md:w-11 md:h-11 rounded-full bg-gradient-to-br from-[#0A1C4A] via-[#0B2E96] to-[#061233] border-2 border-[#26C6F9]/75 shadow-[0_8px_24px_rgba(11,46,150,0.45)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform motion-safe:animate-[aheadSway_4.5s_ease-in-out_infinite] hover:[animation-play-state:paused]"
             >
               <img
                 src="/brand/ahead-icon.svg"

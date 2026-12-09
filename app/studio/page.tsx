@@ -358,7 +358,7 @@ function StudioWorkspace() {
           <>
             {mobileNavOpen && (
               <div
-                className="fixed inset-0 z-20 bg-black/50 lg:hidden"
+                className="fixed inset-0 z-35 bg-black/50 lg:hidden"
                 onClick={() => setMobileNavOpen(false)}
                 aria-hidden="true"
               />
@@ -367,7 +367,7 @@ function StudioWorkspace() {
             <aside
               className={`${
                 mobileNavOpen
-                  ? 'fixed top-24 left-3 bottom-4 z-30 w-[285px] rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 overflow-y-auto shadow-2xl'
+                  ? 'fixed top-[92px] left-3 bottom-3 z-40 w-[290px] max-w-[85vw] rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 overflow-y-auto shadow-2xl'
                   : 'hidden'
               } ${
                 sidebarOpen
@@ -475,8 +475,8 @@ function StudioWorkspace() {
                     </h2>
                   </div>
 
-                  {/* Compact Top Prev / Next Controls */}
-                  <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                  {/* Compact Top Prev / Next Controls (desktop: offset left of hanging Ahead badge; mobile uses sticky bottom bar) */}
+                  <div className="hidden lg:flex items-center gap-1.5 shrink-0 pt-0.5 lg:mr-14">
                     <button
                       type="button"
                       disabled={!prevTopic}
