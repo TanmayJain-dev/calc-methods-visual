@@ -28,6 +28,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  Linkedin,
 } from 'lucide-react';
 
 type ThemeMode = 'light' | 'dark';
@@ -506,6 +507,16 @@ export default function HomePage() {
         <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[var(--ink-muted)]">
           <span>CalcMethods &middot; Computational Methods (ES-201) Complete Study Studio</span>
           <span>Units 1&ndash;4 &middot; Interactive Graphs, Exam Rubrics &amp; Solved PYQs</span>
+          <a
+            href="https://www.linkedin.com/in/tanmay-jain-dev/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Tanmay Jain on LinkedIn"
+            className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)] hover:text-[var(--accent)] transition-colors"
+          >
+            <Linkedin className="w-3.5 h-3.5" />
+            <span>Built by Tanmay Jain</span>
+          </a>
         </div>
       </footer>
     </div>
