@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ArrowUpRight, Check, Copy, ExternalLink } from 'lucide-react';
+import { CalcMethodsLogo } from './CalcMethodsLogo';
 
 export function SiteFooter() {
   const [copied, setCopied] = useState(false);
@@ -18,35 +19,20 @@ export function SiteFooter() {
   };
 
   return (
-    <footer className="mt-10 border-t-2 border-[var(--accent)] bg-[#0E131B] text-slate-100 px-4 sm:px-6 lg:px-8 py-7">
+    <footer className="mt-10 border-t-2 border-[var(--accent)] bg-[#14120F] text-[#F5EFE4] px-4 sm:px-6 lg:px-8 py-7">
       <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         {/* Left: CalcMethods Brand */}
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#C2410C] text-white shadow-xs">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="w-4 h-4"
-                aria-hidden="true"
-              >
-                <path d="M3 17c4-10 10-10 18-10" />
-                <path d="M7 20L19 4" strokeOpacity="0.7" />
-                <circle cx="13" cy="11.5" r="2" fill="currentColor" stroke="none" />
-              </svg>
-            </span>
+            <CalcMethodsLogo size="sm" />
             <span className="font-grotesk text-base font-bold tracking-tight text-white">
               CalcMethods
             </span>
-            <span className="text-xs font-mono text-slate-400">
+            <span className="text-xs font-mono text-[#A8A090]">
               &middot; Computational Methods (ES-201)
             </span>
           </div>
-          <p className="text-xs font-mono text-slate-400">
+          <p className="text-xs font-mono text-[#A8A090]">
             Units 1&ndash;4 &middot; Interactive Numerical Visualizer, Typeset IPU PYQs &amp; Timed Mock Exams
           </p>
         </div>
@@ -95,18 +81,18 @@ export function SiteFooter() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Connect with Tanmay Jain on LinkedIn"
-            className="group inline-flex items-center justify-between sm:justify-start gap-3 rounded-xl border border-slate-700/80 bg-[#151C28] hover:border-[#FB923C] px-3.5 py-2 transition-colors"
+            className="group inline-flex items-center justify-between sm:justify-start gap-3 rounded-xl border border-[#352F26] bg-[#1C1914] hover:border-[#F97316] px-3.5 py-2 transition-colors"
           >
             <img
               src="/brand/tanmay-avatar.jpg"
               alt="Tanmay Jain"
-              className="w-9 h-9 rounded-full object-cover ring-2 ring-[#FB923C]/60 shrink-0"
+              className="w-9 h-9 rounded-full object-cover ring-2 ring-[#F97316]/60 shrink-0"
             />
             <span className="flex flex-col leading-tight">
-              <span className="text-xs font-bold text-white group-hover:text-[#FB923C] transition-colors">
+              <span className="text-xs font-bold text-[#F5EFE4] group-hover:text-[#FB923C] transition-colors">
                 Built by Tanmay Jain
               </span>
-              <span className="text-[11px] font-mono text-slate-400 inline-flex items-center gap-1 mt-0.5">
+              <span className="text-[11px] font-mono text-[#A8A090] inline-flex items-center gap-1 mt-0.5">
                 <svg
                   viewBox="0 0 24 24"
                   fill="currentColor"
@@ -118,7 +104,7 @@ export function SiteFooter() {
                 Connect on LinkedIn
               </span>
             </span>
-            <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#FB923C] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+            <ArrowUpRight className="w-4 h-4 text-[#A8A090] group-hover:text-[#FB923C] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
           </a>
         </div>
       </div>

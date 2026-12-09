@@ -22,6 +22,7 @@ import { SiteFooter } from '../../components/SiteFooter';
 import { IpuArchiveView } from '../../components/IpuArchiveView';
 import { BorderlessPdfViewer, ActivePdfDocument } from '../../components/BorderlessPdfViewer';
 import { AheadBrandButton, AheadPromoWidget } from '../../components/AheadPromoWidget';
+import { CalcMethodsLogo } from '../../components/CalcMethodsLogo';
 import {
   BookOpen,
   ChevronLeft,
@@ -175,22 +176,7 @@ function StudioWorkspace() {
               className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition-opacity"
               title="Back to CalcMethods Home"
             >
-              <div className="w-8 h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] flex items-center justify-center shadow-xs shrink-0">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="w-4.5 h-4.5"
-                  aria-hidden="true"
-                >
-                  <path d="M3 17c4-10 10-10 18-10" />
-                  <path d="M7 20L19 4" strokeOpacity="0.68" />
-                  <circle cx="13" cy="11.5" r="2.1" fill="currentColor" stroke="none" />
-                </svg>
-              </div>
+              <CalcMethodsLogo size="md" />
               <div className="min-w-0 flex flex-col">
                 <span className="font-grotesk text-base sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] truncate leading-none">
                   CalcMethods

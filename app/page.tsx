@@ -10,6 +10,7 @@ import {
   type HeroDemoMode,
 } from '../components/ConvergenceCanvas';
 import { SiteFooter } from '../components/SiteFooter';
+import { CalcMethodsLogo } from '../components/CalcMethodsLogo';
 
 type ThemeMode = 'light' | 'dark';
 
@@ -152,62 +153,36 @@ export default function LandingPage() {
       {/* Quiet Top Bar */}
       <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-workspace)]/90 backdrop-blur-md">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#080C12] border border-[var(--plot-border)] text-[#FB923C] shrink-0"
-              aria-hidden="true"
-            >
-              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.9">
-                <path d="M3 17C7.5 17 10 13 13 7.5C15 3.8 18 3.5 21 3.5" stroke="#38BDF8" strokeLinecap="round" />
-                <path d="M5 19.5L19 5.5" stroke="#FB923C" strokeLinecap="round" strokeDasharray="2.5 2.5" />
-                <circle cx="10.2" cy="14.3" r="2.2" fill="#34D399" stroke="none" />
-              </svg>
-            </span>
-            <span className="font-display text-2xl leading-none tracking-tight text-[var(--ink-primary)]">
-              CalcMethods
-            </span>
-            <span className="hidden sm:inline-block text-xs font-mono text-[var(--ink-muted)] border-l border-[var(--border-main)] pl-3">
-              ES-201 Visual Studio
-            </span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CalcMethodsLogo size="md" />
+            <div className="min-w-0 flex flex-col">
+              <span className="font-grotesk text-base sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] truncate leading-none">
+                CalcMethods
+              </span>
+              <span className="text-[10px] sm:text-[11px] font-medium text-[var(--ink-muted)] truncate leading-tight mt-0.5">
+                Computational Methods (ES-201)
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-4">
-            <div
-              className="inline-flex items-center rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-0.5 text-xs font-mono"
-              role="group"
-              aria-label="Theme selector"
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => handleThemeChange(theme === 'light' ? 'dark' : 'light')}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+              className="p-2 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:border-[var(--accent)] transition-colors"
             >
-              <button
-                type="button"
-                onClick={() => handleThemeChange('light')}
-                aria-pressed={theme === 'light'}
-                className={`px-2 py-1 rounded-[4px] flex items-center gap-1 transition-colors ${
-                  theme === 'light'
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                <Sun className="w-3 h-3" />
-                <span className="hidden sm:inline">Light</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleThemeChange('dark')}
-                aria-pressed={theme === 'dark'}
-                className={`px-2 py-1 rounded-[4px] flex items-center gap-1 transition-colors ${
-                  theme === 'dark'
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                <Moon className="w-3 h-3" />
-                <span className="hidden sm:inline">Dark</span>
-              </button>
-            </div>
+              {theme === 'light' ? (
+                <Moon className="w-4 h-4" />
+              ) : (
+                <Sun className="w-4 h-4 text-amber-400" />
+              )}
+            </button>
 
             <Link
               href="/studio"
-              className="font-grotesk text-xs sm:text-sm font-medium px-3 sm:px-3.5 py-2 rounded-lg bg-[var(--ink-primary)] text-[var(--bg-surface)] hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="font-grotesk text-xs sm:text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg bg-[var(--ink-primary)] text-[var(--bg-surface)] hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <span>Open Studio</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" />
@@ -274,9 +249,9 @@ export default function LandingPage() {
                 heroVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-5'
               }`}
             >
-              <div className="rounded-2xl border border-[var(--plot-border)] bg-[#080C12] shadow-2xl overflow-hidden">
+              <div className="rounded-2xl border border-[var(--plot-border)] bg-[var(--plot-bg)] shadow-2xl overflow-hidden">
                 {/* Mode Switcher Strip */}
-                <div className="px-3.5 py-2.5 border-b border-slate-800/90 bg-[#0B1018] flex flex-wrap items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 border-b border-[var(--plot-border)] bg-[var(--plot-header)] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-mono text-xs" role="tablist" aria-label="Live curve demonstrations">
                     {(
                       [
@@ -316,7 +291,7 @@ export default function LandingPage() {
                 </div>
 
                 {/* Live Tabular Telemetry Bar */}
-                <div className="px-4 py-2.5 border-t border-slate-800/90 bg-[#0B1018] flex flex-wrap items-center justify-between gap-3 font-mono text-xs tabular-nums">
+                <div className="px-4 py-2.5 border-t border-[var(--plot-border)] bg-[var(--plot-header)] flex flex-wrap items-center justify-between gap-3 font-mono text-xs tabular-nums">
                   <span className="text-[#38BDF8] font-medium">{telemetry.equation}</span>
                   <div className="flex items-center gap-4 text-slate-300">
                     <span>
