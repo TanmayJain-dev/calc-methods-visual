@@ -21,7 +21,7 @@ export function ExamSolverTable({ recallCard, examSteps }: ExamSolverTableProps)
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
         <div className="flex items-center gap-2">
           <BookmarkCheck className="w-4 h-4 text-[var(--converged)] shrink-0" />
-          <h4 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
+          <h4 className="font-grotesk text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)]">
             What to Write in the Exam &amp; Quick Recall
           </h4>
         </div>

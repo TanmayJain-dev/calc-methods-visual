@@ -19,7 +19,7 @@ export function VideoLectureCard({ videos, topicTitle }: VideoLectureCardProps) 
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
         <div className="flex items-center gap-2">
           <Video className="w-4 h-4 text-[var(--danger)] shrink-0" />
-          <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
+          <h3 className="font-grotesk text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)]">
             Recommended Video Lectures
           </h3>
         </div>

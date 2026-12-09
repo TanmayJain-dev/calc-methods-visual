@@ -222,7 +222,7 @@ export function MockExamSimulator() {
           <p className="text-xs font-mono text-[var(--accent)] mb-1">
             All 4 Units &middot; {totalMarks} Marks ({visibleQuestions.length} Questions)
           </p>
-          <h2 className="font-serif text-2xl font-semibold text-[var(--ink-primary)] flex items-center gap-2">
+          <h2 className="font-grotesk text-2xl font-bold tracking-tight text-[var(--ink-primary)] flex items-center gap-2">
             <FileText className="w-5 h-5 text-[var(--accent)] shrink-0" />
             Timed Practice Exam
           </h2>

@@ -1,448 +1,620 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { TOPICS, UNIT_LABELS } from '../../lib/methodsData';
 import { TOPIC_GUIDES } from '../../lib/topicGuides';
-import { MathView } from '../../components/MathView';
-import { RichMathText } from '../../components/RichMathText';
+import { TOPIC_BREAKDOWNS } from '../../lib/topicBreakdowns';
 import { InteractiveVisualizer } from '../../components/InteractiveVisualizer';
+import { DerivationDrawer } from '../../components/DerivationDrawer';
+import { PYQCarousel } from '../../components/PYQCarousel';
+import { ExamSolverTable } from '../../components/ExamSolverTable';
+import { MockExamSimulator } from '../../components/MockExamSimulator';
 import { LinearAlgebraLab } from '../../components/LinearAlgebraLab';
 import { OdePdeLab } from '../../components/OdePdeLab';
-import { DerivationDrawer } from '../../components/DerivationDrawer';
-import { ExamSolverTable } from '../../components/ExamSolverTable';
-import { PYQCarousel } from '../../components/PYQCarousel';
-import { ExamTrapRadar } from '../../components/ExamTrapRadar';
-import { MockExamSimulator } from '../../components/MockExamSimulator';
+import { KatexLoader } from '../../components/KatexLoader';
+import { MathView } from '../../components/MathView';
+import { RichMathText } from '../../components/RichMathText';
 import { GuidedTourModal } from '../../components/GuidedTourModal';
 import { VideoLectureCard } from '../../components/VideoLectureCard';
 import { SiteFooter } from '../../components/SiteFooter';
+import { IpuArchiveView } from '../../components/IpuArchiveView';
+import { BorderlessPdfViewer, ActivePdfDocument } from '../../components/BorderlessPdfViewer';
 import {
-  Search,
-  ShieldAlert,
-  GraduationCap,
-  Sun,
-  Moon,
-  AlertCircle,
-  HelpCircle,
-  Lightbulb,
-  Menu,
-  X,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
+  Compass,
+  FileText,
+  FolderOpen,
+  GraduationCap,
+  HelpCircle,
+  Layers,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+  X,
 } from 'lucide-react';
 
-type ThemeMode = 'light' | 'dark';
+type StudioTab = 'methods' | 'pyqs' | 'notes' | 'mock';
 
-export default function StudioPage() {
-  const [selectedTopicId, setSelectedTopicId] = useState<string>('newton-raphson');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [unitFilter, setUnitFilter] = useState<0 | 1 | 2 | 3 | 4>(0);
-  const [activeTab, setActiveTab] = useState<'methods' | 'traps' | 'mock'>('methods');
-  const [theme, setTheme] = useState<ThemeMode>('light');
-  const [tourOpen, setTourOpen] = useState<boolean>(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+function StudioWorkspace() {
+  const searchParams = useSearchParams();
+  const [activeTopicId, setActiveTopicId] = useState<string>(TOPICS[0].id);
+  const [activeTab, setActiveTab] = useState<StudioTab>('methods');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [visitedTopics, setVisitedTopics] = useState<Set<string>>(() => new Set([TOPICS[0].id]));
+  const [activePdf, setActivePdf] = useState<ActivePdfDocument | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('calcmethods-theme');
-      if (saved === 'dark' || saved === 'light') {
-        setTheme(saved);
-        document.documentElement.setAttribute('data-theme', saved);
-      } else {
-        document.documentElement.setAttribute('data-theme', 'light');
-      }
-
-      const tourSeen = window.localStorage.getItem('calcmethods-tour-seen');
-      if (!tourSeen) {
-        setTourOpen(true);
-      }
-
-      const params = new URLSearchParams(window.location.search);
-      const unitParam = Number(params.get('unit'));
-      if (unitParam >= 1 && unitParam <= 4) {
-        const u = unitParam as 1 | 2 | 3 | 4;
-        setUnitFilter(u);
-        const firstInUnit = TOPICS.find((t) => t.unit === u);
-        if (firstInUnit) setSelectedTopicId(firstInUnit.id);
-      }
-      const topicParam = params.get('topic');
-      if (topicParam && TOPICS.some((t) => t.id === topicParam)) {
-        setSelectedTopicId(topicParam);
-      }
-      const tabParam = params.get('tab');
-      if (tabParam === 'traps' || tabParam === 'mock' || tabParam === 'methods') {
-        setActiveTab(tabParam);
-      }
-    } catch {
-      document.documentElement.setAttribute('data-theme', 'light');
+    const initialTheme = document.documentElement.getAttribute('data-theme');
+    if (initialTheme === 'dark' || initialTheme === 'light') {
+      setTheme(initialTheme);
     }
-  }, []);
 
-  const handleCloseTour = () => {
-    setTourOpen(false);
+    const topicQuery = searchParams.get('topic');
+    if (topicQuery && TOPICS.some((t) => t.id === topicQuery)) {
+      setActiveTopicId(topicQuery);
+    }
+    const tabQuery = searchParams.get('tab');
+    if (
+      tabQuery === 'methods' ||
+      tabQuery === 'pyqs' ||
+      tabQuery === 'notes' ||
+      tabQuery === 'mock'
+    ) {
+      setActiveTab(tabQuery);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    setVisitedTopics((prev) => {
+      if (prev.has(activeTopicId)) return prev;
+      const next = new Set(prev);
+      next.add(activeTopicId);
+      return next;
+    });
+  }, [activeTopicId]);
+
+  const toggleTheme = () => {
+    const next = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
     try {
-      window.localStorage.setItem('calcmethods-tour-seen', '1');
+      window.localStorage.setItem('calcmethods-theme', next);
     } catch {
-      // Ignore storage errors
+      // Ignore storage failures
     }
   };
 
-  const handleThemeChange = (nextTheme: ThemeMode) => {
-    setTheme(nextTheme);
-    document.documentElement.setAttribute('data-theme', nextTheme);
-    try {
-      window.localStorage.setItem('calcmethods-theme', nextTheme);
-    } catch {
-      // Ignore storage errors
-    }
-  };
-
-  const activeIdx = Math.max(
-    0,
-    TOPICS.findIndex((t) => t.id === selectedTopicId)
+  const activeIndex = useMemo(
+    () => Math.max(0, TOPICS.findIndex((t) => t.id === activeTopicId)),
+    [activeTopicId]
   );
-  const activeTopic = TOPICS[activeIdx] || TOPICS[0];
-  const prevTopic = activeIdx > 0 ? TOPICS[activeIdx - 1] : null;
-  const nextTopic = activeIdx < TOPICS.length - 1 ? TOPICS[activeIdx + 1] : null;
+
+  const activeTopic = TOPICS[activeIndex] ?? TOPICS[0];
+  const prevTopic = activeIndex > 0 ? TOPICS[activeIndex - 1] : null;
+  const nextTopic = activeIndex < TOPICS.length - 1 ? TOPICS[activeIndex + 1] : null;
 
   const activeGuide = TOPIC_GUIDES[activeTopic.id];
-  const combinedProblems = [
-    ...(activeGuide?.extraPyqs || []),
-    ...activeTopic.workedProblems,
-  ];
+  const activeBreakdown = TOPIC_BREAKDOWNS[activeTopic.id];
 
-  const filteredTopics = TOPICS.filter((t) => {
-    const matchesUnit = unitFilter === 0 || t.unit === unitFilter;
-    const q = searchQuery.toLowerCase();
-    const matchesQuery =
-      !q ||
-      t.title.toLowerCase().includes(q) ||
-      t.category.toLowerCase().includes(q) ||
-      t.badge.toLowerCase().includes(q);
-    return matchesUnit && matchesQuery;
-  });
+  const combinedPyqs = useMemo(() => {
+    const base = activeTopic.workedProblems || [];
+    const extras = activeGuide?.extraPyqs || [];
+    return [...base, ...extras];
+  }, [activeTopic, activeGuide]);
 
-  const unitsToRender = ([1, 2, 3, 4] as const).filter((u) =>
-    filteredTopics.some((t) => t.unit === u)
-  );
+  const units: Array<1 | 2 | 3 | 4> = [1, 2, 3, 4];
 
-  const linearSubMode =
-    activeTopic.id === 'lu-cholesky'
-      ? 'lu'
-      : activeTopic.id === 'power-method'
-      ? 'power'
-      : activeTopic.id === 'gauss-jordan'
-      ? 'gauss-jordan'
-      : 'gauss';
-
-  const selectTopic = (id: string) => {
-    setSelectedTopicId(id);
+  const handleSelectTopic = (id: string) => {
+    setActiveTopicId(id);
     setActiveTab('methods');
-    setMobileMenuOpen(false);
+    setMobileNavOpen(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const getLinearAlgebraMode = (id: string): 'gauss' | 'gauss-jordan' | 'lu' | 'power' => {
+    if (id === 'gauss-jordan') return 'gauss-jordan';
+    if (id === 'lu-cholesky') return 'lu';
+    if (id === 'power-method') return 'power';
+    return 'gauss';
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-workspace)] text-[var(--ink-primary)] flex flex-col font-sans selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
-      <GuidedTourModal isOpen={tourOpen} onClose={handleCloseTour} />
+    <div className="min-h-screen flex flex-col font-jakarta bg-[var(--bg-workspace)] text-[var(--ink-primary)] transition-colors duration-200">
+      <KatexLoader />
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border-main)] bg-[var(--bg-surface)]/95 backdrop-blur-sm px-4 lg:px-8 py-3">
-        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-baseline gap-3">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-main)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+          {/* Left: Sidebar Toggle + Clean Brand */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            {activeTab === 'methods' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen((open) => !open)}
+                  className="hidden lg:inline-flex p-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent)] transition-colors"
+                  aria-label={sidebarOpen ? 'Hide topic navigation' : 'Show topic navigation'}
+                  title={sidebarOpen ? 'Hide topic sidebar' : 'Show topic sidebar'}
+                >
+                  {sidebarOpen ? (
+                    <PanelLeftClose className="w-4 h-4" />
+                  ) : (
+                    <PanelLeftOpen className="w-4 h-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen((o) => !o)}
+                  className="lg:hidden p-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
+                  aria-label="Toggle topics navigation"
+                >
+                  {mobileNavOpen ? (
+                    <X className="w-4 h-4" />
+                  ) : (
+                    <PanelLeftOpen className="w-4 h-4" />
+                  )}
+                </button>
+              </>
+            )}
+
             <Link
               href="/"
-              className="font-serif font-bold text-xl tracking-tight text-[var(--ink-primary)] hover:text-[var(--accent)] transition-colors"
-              title="Back to CalcMethods Overview"
+              className="flex items-center gap-2 min-w-0 hover:opacity-85 transition-opacity"
+              title="Back to CalcMethods Home"
             >
-              CalcMethods
+              <div className="w-7 h-7 rounded-md bg-[var(--accent)] text-[var(--accent-ink)] flex items-center justify-center font-mono font-bold text-xs shrink-0">
+                CM
+              </div>
+              <div className="min-w-0 flex flex-col">
+                <span className="font-grotesk text-sm sm:text-base font-bold tracking-tight text-[var(--ink-primary)] truncate leading-none">
+                  Computational Methods
+                </span>
+                <span className="text-[11px] font-medium text-[var(--ink-muted)] truncate leading-tight hidden sm:block">
+                  CalcMethods Studio
+                </span>
+              </div>
             </Link>
-            <span className="hidden sm:inline-block font-mono text-xs text-[var(--ink-muted)]">
-              Computational Methods (ES-201) &middot; Units 1&ndash;4 Exam Studio
-            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 lg:gap-5">
-            <nav className="flex items-center gap-4 sm:gap-5 text-xs sm:text-sm font-mono" aria-label="Primary views">
-              <button
-                type="button"
-                onClick={() => setActiveTab('methods')}
-                className={`py-1 transition-colors border-b-2 ${
-                  activeTab === 'methods'
-                    ? 'border-[var(--accent)] text-[var(--accent)] font-semibold'
-                    : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                Study &amp; Graphs
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('traps')}
-                className={`py-1 transition-colors border-b-2 flex items-center gap-1.5 ${
-                  activeTab === 'traps'
-                    ? 'border-[var(--accent)] text-[var(--accent)] font-semibold'
-                    : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                <ShieldAlert className="w-3.5 h-3.5" />
-                Common Mistakes
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('mock')}
-                className={`py-1 transition-colors border-b-2 flex items-center gap-1.5 ${
-                  activeTab === 'mock'
-                    ? 'border-[var(--accent)] text-[var(--accent)] font-semibold'
-                    : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                <GraduationCap className="w-3.5 h-3.5" />
-                Practice Exam
-              </button>
-            </nav>
+          {/* Center Tabs */}
+          <nav className="hidden md:flex items-center gap-1 bg-[var(--bg-subtle)] p-1 rounded-lg border border-[var(--border-subtle)]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('methods')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'methods'
+                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              Study &amp; Graphs
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('pyqs')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'pyqs'
+                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              IPU PYQs
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('notes')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'notes'
+                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              Curated Notes
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('mock')}
+              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                activeTab === 'mock'
+                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <GraduationCap className="w-3.5 h-3.5" />
+              Practice Exam
+            </button>
+          </nav>
 
-            <div className="hidden sm:block h-4 w-px bg-[var(--border-main)]" />
+          {/* Right Controls: Connect + ? + Sun/Moon */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <a
+              href="https://www.linkedin.com/in/tanmay-jain-dev/"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Built by Tanmay Jain — Connect on LinkedIn"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[#0A66C2] hover:text-[#0A66C2] transition-colors"
+            >
+              <svg
+                className="w-3.5 h-3.5 text-[#0A66C2] shrink-0"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+              </svg>
+              <span className="hidden sm:inline">Connect</span>
+            </a>
 
             <button
               type="button"
               onClick={() => setTourOpen(true)}
-              className="text-xs font-mono text-[var(--ink-secondary)] hover:text-[var(--accent)] flex items-center gap-1 transition-colors"
-              title="Open quick walkthrough"
+              className="p-2 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--accent)] transition-colors"
+              aria-label="How this website works"
+              title="Quick Study Guide"
             >
               <HelpCircle className="w-4 h-4" />
-              <span className="hidden md:inline">Guide</span>
             </button>
 
-            <div
-              className="flex items-center gap-2 text-xs font-mono"
-              role="group"
-              aria-label="Theme selector"
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+              className="p-2 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:border-[var(--accent)] transition-colors"
             >
-              <div className="inline-flex items-center rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleThemeChange('light')}
-                  aria-pressed={theme === 'light'}
-                  className={`px-2.5 py-1 rounded-[4px] flex items-center gap-1 transition-colors ${
-                    theme === 'light'
-                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  <Sun className="w-3 h-3" />
-                  Light
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleThemeChange('dark')}
-                  aria-pressed={theme === 'dark'}
-                  className={`px-2.5 py-1 rounded-[4px] flex items-center gap-1 transition-colors ${
-                    theme === 'dark'
-                      ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  <Moon className="w-3 h-3" />
-                  Dark
-                </button>
-              </div>
-            </div>
+              {theme === 'light' ? (
+                <Moon className="w-4 h-4" />
+              ) : (
+                <Sun className="w-4 h-4 text-amber-400" />
+              )}
+            </button>
           </div>
+        </div>
+
+        {/* Mobile Compact Tab Switcher */}
+        <div className="md:hidden grid grid-cols-4 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[11px] font-semibold">
+          <button
+            type="button"
+            onClick={() => setActiveTab('methods')}
+            className={`py-2 text-center truncate px-1 ${
+              activeTab === 'methods'
+                ? 'text-[var(--accent)] border-b-2 border-[var(--accent)]'
+                : 'text-[var(--ink-secondary)]'
+            }`}
+          >
+            Study
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('pyqs')}
+            className={`py-2 text-center truncate px-1 ${
+              activeTab === 'pyqs'
+                ? 'text-[var(--accent)] border-b-2 border-[var(--accent)]'
+                : 'text-[var(--ink-secondary)]'
+            }`}
+          >
+            IPU PYQs
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('notes')}
+            className={`py-2 text-center truncate px-1 ${
+              activeTab === 'notes'
+                ? 'text-[var(--accent)] border-b-2 border-[var(--accent)]'
+                : 'text-[var(--ink-secondary)]'
+            }`}
+          >
+            Notes
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('mock')}
+            className={`py-2 text-center truncate px-1 ${
+              activeTab === 'mock'
+                ? 'text-[var(--accent)] border-b-2 border-[var(--accent)]'
+                : 'text-[var(--ink-secondary)]'
+            }`}
+          >
+            Mock
+          </button>
         </div>
       </header>
 
-      {/* Mobile / Tablet Compact Topic Switcher (prevents scrolling past 21 buttons) */}
-      <div className="lg:hidden border-b border-[var(--border-main)] bg-[var(--bg-elevated)] px-4 py-2.5">
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen((o) => !o)}
-          aria-expanded={mobileMenuOpen}
-          className="w-full flex items-center justify-between gap-2 text-left text-sm font-medium text-[var(--ink-primary)]"
-        >
-          <span className="truncate">
-            <span className="font-mono text-xs text-[var(--accent)] mr-2">{activeTopic.badge}</span>
-            {activeTopic.title}
-          </span>
-          <span className="inline-flex items-center gap-1 text-xs font-mono px-2.5 py-1 rounded border border-[var(--border-main)] bg-[var(--bg-surface)] shrink-0">
-            {mobileMenuOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
-            {mobileMenuOpen ? 'Close' : `All Topics (${TOPICS.length})`}
-          </span>
-        </button>
-      </div>
+      {/* Main Layout */}
+      <div className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 flex gap-6 lg:gap-8 relative">
+        {/* Toggleable Dotted Vertical Progression Sidebar */}
+        {activeTab === 'methods' && (sidebarOpen || mobileNavOpen) && (
+          <>
+            {mobileNavOpen && (
+              <div
+                className="fixed inset-0 z-20 bg-black/50 lg:hidden"
+                onClick={() => setMobileNavOpen(false)}
+                aria-hidden="true"
+              />
+            )}
 
-      {/* Main Studio Workspace */}
-      <div className="flex-1 flex flex-col lg:flex-row max-w-[1440px] w-full mx-auto">
-        {/* Left Navigation Rail (Collapsible on Mobile/Tablet, Always Visible on Desktop) */}
-        <aside
-          className={`${
-            mobileMenuOpen ? 'block' : 'hidden'
-          } lg:block w-full lg:w-80 shrink-0 border-b lg:border-b-0 lg:border-r border-[var(--border-main)] bg-[var(--bg-surface)] p-4 lg:p-5 space-y-4`}
-        >
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)]" />
-            <input
-              type="text"
-              placeholder="Search any method or topic..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--accent)] transition-colors"
-            />
-          </div>
-
-          <div className="grid grid-cols-5 gap-1 p-0.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] text-xs font-mono">
-            {([0, 1, 2, 3, 4] as const).map((u) => (
-              <button
-                key={u}
-                type="button"
-                onClick={() => setUnitFilter(u)}
-                className={`py-1.5 rounded-[4px] transition-colors ${
-                  unitFilter === u
-                    ? 'bg-[var(--accent)] text-[var(--accent-ink)] font-semibold'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {u === 0 ? 'All' : `U${u}`}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-4">
-            {unitsToRender.map((unitNum) => {
-              const items = filteredTopics.filter((t) => t.unit === unitNum);
-              return (
-                <div key={unitNum} className="space-y-1.5">
-                  <div className="flex items-center justify-between px-0.5 pb-1 text-xs font-mono text-[var(--ink-muted)]">
-                    <span className="truncate">{UNIT_LABELS[unitNum]}</span>
-                    <span className="tabular-nums shrink-0 ml-2">{items.length}</span>
-                  </div>
-                  {items.map((topic) => {
-                    const isActive = selectedTopicId === topic.id && activeTab === 'methods';
-                    return (
-                      <button
-                        key={topic.id}
-                        type="button"
-                        onClick={() => selectTopic(topic.id)}
-                        className={`w-full text-left px-3 py-2.5 rounded-md border text-[13px] transition-colors flex items-center gap-2.5 ${
-                          isActive
-                            ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                            : 'border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:border-[var(--ink-muted)]'
-                        }`}
-                      >
-                        <span
-                          className={`font-mono text-xs tabular-nums shrink-0 ${
-                            isActive ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'
-                          }`}
-                        >
-                          {topic.badge}
-                        </span>
-                        <span className="truncate">{topic.title}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-
-          {activeTab === 'methods' && activeTopic.examPitfalls.length > 0 && (
-            <div className="pt-2">
-              <div className="p-3.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-[var(--ink-primary)]">
-                  <AlertCircle className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                  <span>Exam Pitfalls ({activeTopic.badge})</span>
-                </div>
-                <ul className="space-y-2 text-[13px] text-[var(--ink-secondary)] leading-relaxed">
-                  {activeTopic.examPitfalls.map((pitfall, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span className="text-[var(--accent)] font-mono text-xs mt-0.5 shrink-0">
-                        &bull;
-                      </span>
-                      <span>
-                        <RichMathText text={pitfall} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+            <aside
+              className={`${
+                mobileNavOpen
+                  ? 'fixed top-24 left-3 bottom-4 z-30 w-[285px] rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 overflow-y-auto shadow-2xl'
+                  : 'hidden'
+              } ${
+                sidebarOpen
+                  ? 'lg:block lg:w-[270px] lg:shrink-0 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-2'
+                  : 'lg:hidden'
+              }`}
+            >
+              {/* Compact Progress Line */}
+              <div className="mb-4 pb-3 border-b border-[var(--border-subtle)] flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                  Syllabus Progress
+                </span>
+                <span className="text-xs font-mono font-bold text-[var(--converged)] tabular-nums">
+                  {visitedTopics.size}/{TOPICS.length}
+                </span>
               </div>
-            </div>
-          )}
-        </aside>
 
-        {/* Main Study Workbench */}
-        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
-          {activeTab === 'traps' ? (
-            <ExamTrapRadar />
-          ) : activeTab === 'mock' ? (
-            <MockExamSimulator />
-          ) : (
+              <div className="space-y-6">
+                {units.map((unitNum) => {
+                  const unitTopics = TOPICS.filter((t) => t.unit === unitNum);
+                  return (
+                    <div key={unitNum}>
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)] mb-2.5 flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
+                        <span className="truncate">{UNIT_LABELS[unitNum]}</span>
+                      </div>
+
+                      {/* Vertical Dotted Progression Rail */}
+                      <div className="relative pl-4 space-y-1">
+                        {/* Vertical guide line connecting dots */}
+                        <div
+                          className="absolute left-[5px] top-2.5 bottom-2.5 w-[2px] border-l-2 border-dotted border-[var(--border-main)]"
+                          aria-hidden="true"
+                        />
+
+                        {unitTopics.map((topic) => {
+                          const isActive = topic.id === activeTopic.id;
+                          const isVisited = visitedTopics.has(topic.id);
+
+                          return (
+                            <button
+                              key={topic.id}
+                              type="button"
+                              onClick={() => handleSelectTopic(topic.id)}
+                              className={`group relative w-full text-left py-1.5 px-2.5 rounded-md transition-colors flex items-start gap-2.5 ${
+                                isActive
+                                  ? 'text-[var(--ink-primary)] bg-[var(--accent-soft)]'
+                                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]/60'
+                              }`}
+                            >
+                              {/* Step node dot aligned onto vertical dotted line */}
+                              <span
+                                className={`absolute -left-[15px] top-[11px] w-2.5 h-2.5 rounded-full transition-all shrink-0 ${
+                                  isActive
+                                    ? 'bg-[var(--accent)] ring-4 ring-[var(--accent-soft)] scale-110'
+                                    : isVisited
+                                    ? 'bg-[var(--converged)] border-2 border-[var(--bg-workspace)]'
+                                    : 'bg-[var(--bg-surface)] border-2 border-[var(--border-main)] group-hover:border-[var(--ink-muted)]'
+                                }`}
+                              />
+
+                              <span
+                                className={`text-[13px] leading-snug ${
+                                  isActive
+                                    ? 'font-bold text-[var(--ink-primary)]'
+                                    : 'font-medium'
+                                }`}
+                              >
+                                {topic.badge} {topic.title}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </aside>
+          </>
+        )}
+
+        {/* Workspace Column */}
+        <main className="flex-1 min-w-0 space-y-6">
+          {activeTab === 'methods' && (
             <>
-              {/* Topic Header + Plain-English Beginner Intro */}
+              {/* 1. Topic Header + Top Prev / Next Compact Controls */}
               <section className="space-y-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
-                  <div>
-                    <p className="text-xs font-mono text-[var(--ink-muted)] mb-1">
-                      Unit {activeTopic.unit} &middot; {activeTopic.category}
-                    </p>
-                    <h2 className="font-serif text-2xl sm:text-[28px] font-semibold tracking-tight text-[var(--ink-primary)]">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                      <span className="px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-bold">
+                        Unit {activeTopic.unit} • Topic {activeTopic.badge}
+                      </span>
+                      <span className="text-[var(--ink-muted)] font-medium">
+                        {activeTopic.category}
+                      </span>
+                      <span className="text-[var(--converged)] font-semibold">
+                        <RichMathText text={activeTopic.orderOfConvergence} />
+                      </span>
+                    </div>
+
+                    <h2 className="font-grotesk text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
                       {activeTopic.title}
                     </h2>
                   </div>
 
-                  <div className="text-xs sm:text-sm font-mono font-semibold text-[var(--converged)]">
-                    <RichMathText text={activeTopic.orderOfConvergence} />
+                  {/* Compact Top Prev / Next Controls */}
+                  <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                    <button
+                      type="button"
+                      disabled={!prevTopic}
+                      onClick={() => prevTopic && handleSelectTopic(prevTopic.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--accent)] disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                      title={prevTopic ? `Previous: ${prevTopic.title}` : 'Start of Unit 1'}
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      Prev
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!nextTopic}
+                      onClick={() => nextTopic && handleSelectTopic(nextTopic.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                      title={nextTopic ? `Next: ${nextTopic.title}` : 'End of Unit 4'}
+                    >
+                      Next
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
 
-                {/* Zero-Prerequisite Plain-English Box */}
-                {activeGuide?.plainEnglish && (
-                  <div className="p-4 sm:p-5 rounded-md bg-[var(--accent-soft)] border border-[var(--accent-border)] space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[var(--accent)]">
-                      <Lightbulb className="w-4 h-4 shrink-0" />
-                      <span>Start Here — If You&apos;ve Never Studied This Before</span>
+                {/* Broken-Down Exam Definition + Formula Breakdown + What to Write (NO wall-of-text paragraphs!) */}
+                <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)] overflow-hidden">
+                  {/* Block A: Exact Definition for Exams */}
+                  <div className="p-4 sm:p-5 bg-[var(--bg-elevated)] space-y-1.5">
+                    <div className="flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--accent)]">
+                      <BookOpen className="w-3.5 h-3.5" />
+                      Exact Exam Definition (Write This for Definition Marks)
                     </div>
-                    <div className="text-[15px] text-[var(--ink-primary)] leading-relaxed">
-                      <RichMathText text={activeGuide.plainEnglish} />
-                    </div>
+                    <p className="text-[15px] font-medium text-[var(--ink-primary)] leading-relaxed">
+                      <RichMathText
+                        text={activeBreakdown?.examDefinition || activeTopic.summary}
+                      />
+                    </p>
                   </div>
-                )}
 
-                <p className="text-[15px] text-[var(--ink-secondary)] leading-relaxed max-w-4xl">
-                  <RichMathText text={activeTopic.summary} />
-                </p>
+                  {/* Block B: Formula + What Each Symbol Means */}
+                  <div className="p-4 sm:p-5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+                        Core Formula &amp; What Is Happening Inside It
+                      </span>
+                      {activeBreakdown?.formulaSummary && (
+                        <span className="text-xs font-medium text-[var(--ink-secondary)]">
+                          <RichMathText text={activeBreakdown.formulaSummary} />
+                        </span>
+                      )}
+                    </div>
 
-                {/* Primary Formula Frame */}
-                <div className="px-4 py-3.5 rounded-md bg-[var(--formula-bg)] border border-[var(--border-main)] flex items-center justify-center overflow-x-auto text-[var(--formula-ink)]">
-                  <MathView math={activeTopic.formulaTex} block />
+                    <div className="px-4 py-3 rounded-lg bg-[var(--formula-bg)] border border-[var(--border-subtle)] text-[var(--formula-ink)] overflow-x-auto">
+                      <MathView math={activeTopic.formulaTex} block />
+                    </div>
+
+                    {activeBreakdown && activeBreakdown.formulaTerms.length > 0 && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+                        {activeBreakdown.formulaTerms.map((term, idx) => (
+                          <div
+                            key={idx}
+                            className="p-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-xs sm:text-[13px] flex flex-col gap-1"
+                          >
+                            <span className="font-mono font-bold text-[var(--accent)]">
+                              <RichMathText text={term.symbol} />
+                            </span>
+                            <span className="text-[var(--ink-secondary)] leading-snug">
+                              <RichMathText text={term.meaning} />
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Block C: Quick Exam Action Points */}
+                  {activeBreakdown && activeBreakdown.whatToWrite.length > 0 && (
+                    <div className="p-4 sm:p-5 space-y-2">
+                      <div className="flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--converged)]">
+                        <ClipboardList className="w-3.5 h-3.5" />
+                        How to Approach Questions on Paper
+                      </div>
+                      <ul className="space-y-1.5 text-sm text-[var(--ink-primary)]">
+                        {activeBreakdown.whatToWrite.map((line, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--converged)] shrink-0" />
+                            <span className="leading-snug text-[var(--ink-secondary)]">
+                              <RichMathText text={line} />
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               </section>
 
-              {/* Interactive Graph & Solver */}
+              {/* 2. Interactive Visual Lab */}
               {activeTopic.visualizerType === 'linear-algebra' ? (
-                <LinearAlgebraLab initialMode={linearSubMode} />
-              ) : activeTopic.visualizerType === 'ode-lab' ? (
-                <OdePdeLab mode="ode" topicId={activeTopic.id} defaultExpr={activeTopic.defaultExpr} />
-              ) : activeTopic.visualizerType === 'pde-lab' ? (
-                <OdePdeLab mode="pde" topicId={activeTopic.id} />
+                <LinearAlgebraLab initialMode={getLinearAlgebraMode(activeTopic.id)} />
+              ) : activeTopic.visualizerType === 'ode-lab' ||
+                activeTopic.visualizerType === 'pde-lab' ? (
+                <OdePdeLab
+                  mode={activeTopic.visualizerType === 'pde-lab' ? 'pde' : 'ode'}
+                  topicId={activeTopic.id}
+                  defaultExpr={activeTopic.defaultExpr || 'x + y'}
+                />
               ) : (
                 <InteractiveVisualizer
+                  key={activeTopic.id}
                   topic={activeTopic}
-                  onSelectTopic={(id) => selectTopic(id)}
+                  onSelectTopic={handleSelectTopic}
                 />
               )}
 
-              {/* Complete Theory Reader */}
-              {activeTopic.theorySections.length > 0 && (
-                <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
-                  <h3 className="font-serif text-xl font-semibold text-[var(--ink-primary)] border-b border-[var(--border-subtle)] pb-2.5">
-                    Complete Theory &amp; Conceptual Breakdown
+              {/* 3. Broken-Down Theory & Concepts (Bullet Format — Zero Paragraphs!) */}
+              <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
+                <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
+                  <Layers className="w-4 h-4 text-[var(--accent)]" />
+                  <h3 className="font-grotesk text-lg font-bold tracking-tight text-[var(--ink-primary)]">
+                    Key Concepts &amp; Theory Breakdown
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                </div>
+
+                {activeBreakdown?.theoryBullets ? (
+                  <div className="grid grid-cols-1 gap-4">
+                    {activeBreakdown.theoryBullets.map((group, idx) => (
+                      <div
+                        key={idx}
+                        className="p-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] space-y-2.5"
+                      >
+                        <h4 className="font-grotesk text-sm sm:text-base font-bold text-[var(--ink-primary)] flex items-center gap-2">
+                          <Compass className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+                          <RichMathText text={group.heading} />
+                        </h4>
+                        <ul className="space-y-2 text-sm text-[var(--ink-secondary)]">
+                          {group.bullets.map((bullet, bIdx) => (
+                            <li key={bIdx} className="flex items-start gap-2.5 leading-relaxed">
+                              <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
+                              <span>
+                                <RichMathText text={bullet} />
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4">
                     {activeTopic.theorySections.map((sec, idx) => (
                       <div
                         key={idx}
-                        className="p-4 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] space-y-2"
+                        className="p-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] space-y-1.5"
                       >
-                        <h4 className="text-[15px] font-semibold text-[var(--ink-primary)]">
+                        <h4 className="font-grotesk text-sm font-bold text-[var(--ink-primary)]">
                           <RichMathText text={sec.heading} />
                         </h4>
                         <div className="text-sm text-[var(--ink-secondary)] leading-relaxed">
@@ -451,80 +623,79 @@ export default function StudioPage() {
                       </div>
                     ))}
                   </div>
-                </section>
-              )}
+                )}
+              </section>
 
-              {/* Exam Recipe + 30-Second Recall Card */}
+              {/* 4. Step-by-Step Exam Solving Recipe & Quick Recall Card */}
               <ExamSolverTable
                 recallCard={activeTopic.recallCard}
                 examSteps={activeGuide?.examSteps || []}
               />
 
-              {/* Mathematical Proof & Derivation */}
+              {/* 5. Mathematical Derivation Drawer */}
               <DerivationDrawer
                 title={activeTopic.derivation.title}
                 steps={activeTopic.derivation.steps}
               />
 
-              {/* Real University Solved PYQs */}
-              <PYQCarousel pyqs={combinedProblems} />
+              {/* 6. Real University PYQs */}
+              <PYQCarousel pyqs={combinedPyqs} />
 
-              {/* Curated Video Lectures */}
-              {activeGuide?.videos && (
-                <VideoLectureCard
-                  videos={activeGuide.videos}
-                  topicTitle={activeTopic.title}
-                />
-              )}
+              {/* 7. Video Tutorials */}
+              <VideoLectureCard
+                videos={activeGuide?.videos || []}
+                topicTitle={activeTopic.title}
+              />
 
-              {/* Sequential Study Navigation */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-subtle)]">
-                {prevTopic ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      selectTopic(prevTopic.id);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="px-4 py-2.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] hover:border-[var(--ink-muted)] text-left text-xs font-mono flex items-center gap-2 transition-colors"
-                  >
-                    <ChevronLeft className="w-4 h-4 text-[var(--accent)]" />
-                    <span>
-                      <span className="text-[var(--ink-muted)] block text-[10px]">Previous Topic</span>
-                      <span className="text-[var(--ink-primary)] font-semibold">
-                        {prevTopic.badge} {prevTopic.title}
-                      </span>
-                    </span>
-                  </button>
-                ) : (
-                  <div />
-                )}
-
-                {nextTopic && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      selectTopic(nextTopic.id);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="px-4 py-2.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] hover:border-[var(--accent)] text-right text-xs font-mono flex items-center gap-2 ml-auto transition-colors"
-                  >
-                    <span>
-                      <span className="text-[var(--ink-muted)] block text-[10px]">Next Topic</span>
-                      <span className="text-[var(--ink-primary)] font-semibold">
-                        {nextTopic.badge} {nextTopic.title}
-                      </span>
-                    </span>
-                    <ChevronRight className="w-4 h-4 text-[var(--accent)]" />
-                  </button>
-                )}
+              {/* 8. Single Minimal Bottom Advance Button */}
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSelectTopic(nextTopic ? nextTopic.id : TOPICS[0].id)
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold transition-colors"
+                >
+                  {nextTopic ? 'Next Topic' : 'Back to Unit 1'}
+                  <ChevronRight className="w-4 h-4" />
+                </button>
               </div>
             </>
           )}
+
+          {activeTab === 'pyqs' && (
+            <IpuArchiveView mode="pyqs" onOpenPdf={setActivePdf} />
+          )}
+
+          {activeTab === 'notes' && (
+            <IpuArchiveView mode="notes" onOpenPdf={setActivePdf} />
+          )}
+
+          {activeTab === 'mock' && <MockExamSimulator />}
+
+          <SiteFooter />
         </main>
       </div>
 
-      <SiteFooter />
+      {/* Borderless Google-Drive-style In-Tab PDF Viewer */}
+      <BorderlessPdfViewer doc={activePdf} onClose={() => setActivePdf(null)} />
+
+      {/* Beginner Guided Tour Overlay */}
+      <GuidedTourModal isOpen={tourOpen} onClose={() => setTourOpen(false)} />
     </div>
+  );
+}
+
+export default function StudioPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[var(--bg-workspace)] text-[var(--ink-secondary)] font-mono text-xs">
+          Loading Computational Methods Studio...
+        </div>
+      }
+    >
+      <StudioWorkspace />
+    </Suspense>
   );
 }

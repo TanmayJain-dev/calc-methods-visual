@@ -9,9 +9,9 @@
   --border-main: #D2CCC0;
   --border-subtle: #E6E1D6;
 
-  --ink-primary: #14181F;
-  --ink-secondary: #374151;
-  --ink-muted: #525B69;
+  --ink-primary: #0F172A;
+  --ink-secondary: #1F2937;
+  --ink-muted: #475569;
 
   /* Inset dark plot canvas keeps colored mathematical curves razor-sharp */
   --plot-bg: #0E131B;
@@ -51,7 +51,7 @@
   --border-subtle: #1B273A;
 
   --ink-primary: #F8FAFC;
-  --ink-secondary: #CBD5E1;
+  --ink-secondary: #E2E8F0;
   --ink-muted: #94A3B8;
 
   --plot-bg: #090D14;
@@ -84,11 +84,12 @@
 @theme inline {
   --color-background: var(--bg-workspace);
   --color-foreground: var(--ink-primary);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-jakarta), var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-serif: var(--font-newsreader);
   --font-display: var(--font-display);
   --font-grotesk: var(--font-grotesk);
+  --font-jakarta: var(--font-jakarta);
 }
 
 .font-display {
@@ -96,7 +97,11 @@
 }
 
 .font-grotesk {
-  font-family: var(--font-grotesk), var(--font-geist-sans), system-ui, sans-serif;
+  font-family: var(--font-grotesk), var(--font-jakarta), system-ui, sans-serif;
+}
+
+.font-jakarta {
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
 }
 
 html {
@@ -107,9 +112,9 @@ html {
 body {
   background-color: var(--bg-workspace);
   color: var(--ink-primary);
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-jakarta), var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 1.65;
   transition: background-color 180ms ease, color 180ms ease;
 }
 

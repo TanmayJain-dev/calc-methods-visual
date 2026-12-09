@@ -265,7 +265,7 @@ export function OdePdeLab({ mode, topicId, defaultExpr = 'x + y' }: OdePdeLabPro
       <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
+            <h3 className="font-grotesk text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)]">
               Interactive PDE Grid Simulator
             </h3>
             <p className="text-sm text-[var(--ink-secondary)] mt-0.5">
@@ -362,7 +362,7 @@ export function OdePdeLab({ mode, topicId, defaultExpr = 'x + y' }: OdePdeLabPro
       <div className="px-5 py-4 border-b border-[var(--border-subtle)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
+            <h3 className="font-grotesk text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)]">
               Interactive ODE Slope Field &amp; Method Comparator
             </h3>
             <p className="text-sm text-[var(--ink-secondary)] mt-0.5">

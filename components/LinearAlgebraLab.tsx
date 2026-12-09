@@ -149,7 +149,7 @@ export function LinearAlgebraLab({ initialMode = 'gauss' }: LinearAlgebraLabProp
     <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
       <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
+          <h3 className="font-grotesk text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)]">
             Interactive Matrix &amp; Eigenvalue Studio
           </h3>
           <p className="text-sm text-[var(--ink-secondary)] mt-0.5">

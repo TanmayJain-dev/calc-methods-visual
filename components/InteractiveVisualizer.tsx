@@ -1102,14 +1102,17 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
   return (
     <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
       <div className="px-5 py-4 border-b border-[var(--border-subtle)] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-1 border-b border-[var(--border-subtle)]">
           <div>
-            <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
-              Interactive Graph &amp; Step-by-Step Solver
-            </h3>
-            <p className="text-sm text-[var(--ink-secondary)] mt-0.5 flex items-center gap-1.5">
-              <Move className="w-3.5 h-3.5 shrink-0" />
-              Drag to pan, scroll over the graph to zoom cleanly, or drag orange control points directly.
+            <div className="flex items-center gap-2">
+              <span className="inline-block w-2 h-2 rounded-full bg-[var(--accent)]" />
+              <h3 className="font-grotesk text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)]">
+                Interactive Graph &amp; Step-by-Step Solver
+              </h3>
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] mt-0.5 flex items-center gap-1.5">
+              <Move className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
+              Drag to pan, scroll over canvas to zoom, or drag orange dots directly.
             </p>
           </div>
 
@@ -1118,7 +1121,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
               <button
                 type="button"
                 onClick={handleBreakIt}
-                className="px-3 py-1.5 rounded-md border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] hover:opacity-90 text-xs font-mono font-medium flex items-center gap-1.5 transition-opacity"
+                className="px-2.5 py-1.5 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)] hover:opacity-90 text-xs font-mono font-semibold flex items-center gap-1.5 transition-opacity"
                 title={topic.breakPreset.description}
               >
                 <Flame className="w-3.5 h-3.5" />
@@ -1130,7 +1133,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
               <button
                 type="button"
                 onClick={() => setRaceMode((r) => !r)}
-                className={`px-3 py-1.5 rounded-md border text-xs font-mono font-medium flex items-center gap-1.5 transition-colors ${
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-mono font-semibold flex items-center gap-1.5 transition-colors ${
                   raceMode
                     ? 'border-[var(--converged)] bg-[var(--converged-soft)] text-[var(--converged)]'
                     : 'border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -1141,30 +1144,37 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setStep((s) => Math.max(0, s - 1))}
-              className="p-1.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
-              aria-label="Step Back"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setStep((s) => (s < 7 ? s + 1 : 0))}
-              className="px-3 py-1.5 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] font-medium text-xs transition-colors flex items-center gap-1"
-            >
-              Next Step
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsPlaying(!isPlaying)}
-              className="px-2.5 py-1.5 rounded-md border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] text-xs font-medium flex items-center gap-1"
-            >
-              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {isPlaying ? 'Pause' : 'Auto'}
-            </button>
+            <div className="inline-flex items-center rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setStep((s) => Math.max(0, s - 1))}
+                className="p-1.5 rounded-md text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
+                aria-label="Step Back"
+                title="Previous step"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep((s) => (s < 7 ? s + 1 : 0))}
+                className="px-3 py-1 rounded-md bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] font-semibold text-xs transition-colors flex items-center gap-1"
+              >
+                Next Step
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsPlaying(!isPlaying)}
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition-colors ${
+                  isPlaying
+                    ? 'text-[var(--converged)] bg-[var(--converged-soft)]'
+                    : 'text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {isPlaying ? 'Pause' : 'Auto'}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1572,13 +1582,19 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
 
         {/* Taylor Expansion Formula Display (Topic 1.1) */}
         {topic.id === 'taylor-rolle-mvt' && taylorApprox && (
-          <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2">
-            <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
+          <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2.5">
+            <div className="text-xs font-mono font-semibold text-[var(--ink-primary)]">
               Live Taylor Polynomial Approximation around a = {taylorCenter}:
             </div>
             <div className="px-3 py-2 rounded bg-[var(--formula-bg)] border border-[var(--border-subtle)] overflow-x-auto text-[var(--formula-ink)]">
               <MathView math={`P_{${taylorDegree}}(x) = ${taylorApprox.polyTex}`} block />
             </div>
+            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-snug">
+              <strong className="text-[var(--accent)]">What this means:</strong> Matching derivatives up to order{' '}
+              <span className="font-mono font-semibold">n = {taylorDegree}</span> at{' '}
+              <span className="font-mono font-semibold">a = {taylorCenter}</span> locks the orange polynomial onto the
+              blue curve near <span className="font-mono">a</span>; raising <span className="font-mono">n</span> widens the accurate zone.
+            </p>
           </div>
         )}
 
@@ -1699,13 +1715,16 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
         {topic.id === 'bisection' && bisectionResult && !raceMode && (
           <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-              <span className="font-semibold text-[var(--ink-secondary)]">
-                Live Bisection Table (hover a row to highlight on graph)
+              <span className="font-semibold text-[var(--ink-primary)]">
+                Live Bisection Table (hover row to highlight)
               </span>
               <span className={bisectionResult.converged ? 'text-[var(--converged)]' : 'text-[var(--danger)]'}>
                 {bisectionResult.status}
               </span>
             </div>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              <strong className="text-[var(--accent)]">What this means:</strong> Each step splits [a, b] in half and keeps only the side where f(x) changes sign.
+            </p>
             {bisectionResult.steps.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs font-mono tabular-nums border-collapse min-w-[460px]">
@@ -1747,13 +1766,16 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
         {topic.id === 'newton-raphson' && newtonResult && !raceMode && (
           <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-              <span className="font-semibold text-[var(--ink-secondary)]">
-                Live Newton-Raphson Table (hover a row to highlight tangent)
+              <span className="font-semibold text-[var(--ink-primary)]">
+                Live Newton-Raphson Table (hover row to highlight tangent)
               </span>
               <span className={newtonResult.converged ? 'text-[var(--converged)]' : 'text-[var(--danger)]'}>
                 {newtonResult.status}
               </span>
             </div>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              <strong className="text-[var(--accent)]">What this means:</strong> Each tangent intercept roughly doubles the number of accurate decimal digits.
+            </p>
             {newtonResult.steps.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs font-mono tabular-nums border-collapse min-w-[460px]">
@@ -1795,11 +1817,14 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
         {topic.id === 'secant' && secantResult && !raceMode && (
           <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-              <span className="font-semibold text-[var(--ink-secondary)]">Live Secant Iteration Table</span>
+              <span className="font-semibold text-[var(--ink-primary)]">Live Secant Iteration Table</span>
               <span className={secantResult.converged ? 'text-[var(--converged)]' : 'text-[var(--danger)]'}>
                 {secantResult.status}
               </span>
             </div>
+            <p className="text-xs text-[var(--ink-secondary)]">
+              <strong className="text-[var(--accent)]">What this means:</strong> Connects the last two guesses by a straight chord to hit the x-axis without calculus.
+            </p>
             {secantResult.steps.length > 0 && (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs font-mono tabular-nums border-collapse min-w-[420px]">
@@ -1904,13 +1929,18 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
         {/* Interpolation Live Tables & Evaluation Readout */}
         {topic.visualizerType === 'plot-interp' && (
           <div className="space-y-4">
-            <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums">
-              <span>Evaluated at x* = <strong>{evalX.toFixed(2)}</strong>:</span>
-              <span>Lagrange P(x*) = <strong className="text-[var(--accent)]">{evalLagrange(sortedKnots, evalX).toFixed(4)}</strong></span>
-              <span>Cubic Spline S(x*) = <strong className="text-[var(--converged)]">{evalNaturalCubicSpline(splineSegments, evalX).toFixed(4)}</strong></span>
-              {parsedFn.valid && (
-                <span>True f(x*) = <strong>{parsedFn.evaluate(evalX).toFixed(4)}</strong></span>
-              )}
+            <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums">
+                <span>Evaluated at x* = <strong>{evalX.toFixed(2)}</strong>:</span>
+                <span>Lagrange P(x*) = <strong className="text-[var(--accent)]">{evalLagrange(sortedKnots, evalX).toFixed(4)}</strong></span>
+                <span>Cubic Spline S(x*) = <strong className="text-[var(--converged)]">{evalNaturalCubicSpline(splineSegments, evalX).toFixed(4)}</strong></span>
+                {parsedFn.valid && (
+                  <span>True f(x*) = <strong>{parsedFn.evaluate(evalX).toFixed(4)}</strong></span>
+                )}
+              </div>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                <strong className="text-[var(--accent)]">What this means:</strong> Drag orange points up/down and watch P(x*) bend through every point while Spline S(x*) avoids edge spikes.
+              </p>
             </div>
 
             {topic.id === 'newton-forward-backward' && forwardDiffTable.length > 0 && (
@@ -1992,13 +2022,16 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
           <div className="space-y-4">
             <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                <span className="font-semibold text-[var(--ink-secondary)]">
+                <span className="font-semibold text-[var(--ink-primary)]">
                   Live Quadrature Comparison on [{Math.min(paramA, paramB)}, {Math.max(paramA, paramB)}]
                 </span>
                 <span className="text-[var(--converged)] tabular-nums">
                   Reference Exact &approx; {quadResult.reference.toFixed(6)}
                 </span>
               </div>
+              <p className="text-xs text-[var(--ink-secondary)]">
+                <strong className="text-[var(--accent)]">What this means:</strong> Compare straight Trapezoidal slices against quadratic Simpson parabolas and optimal Gauss sample points.
+              </p>
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs font-mono tabular-nums">
                 <div className="p-2.5 rounded border border-[var(--border-main)] bg-[var(--bg-elevated)]">
                   <span className="text-[11px] text-[var(--ink-muted)] block">Trapezoidal</span>
@@ -2033,9 +2066,12 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
 
             {topic.id === 'romberg' && quadResult.romberg.length > 0 && (
               <div className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 space-y-2.5 overflow-x-auto">
-                <div className="text-xs font-mono font-semibold text-[var(--ink-secondary)]">
-                  Live Romberg Triangular Extrapolation Table (each column boosts accuracy!)
+                <div className="text-xs font-mono font-semibold text-[var(--ink-primary)]">
+                  Live Romberg Triangular Extrapolation Table
                 </div>
+                <p className="text-xs text-[var(--ink-secondary)]">
+                  <strong className="text-[var(--accent)]">What this means:</strong> Each right-side column combines two Trapezoidal rows to cancel higher-order errors automatically.
+                </p>
                 <table className="w-full text-left text-xs font-mono tabular-nums border-collapse">
                   <thead>
                     <tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]">

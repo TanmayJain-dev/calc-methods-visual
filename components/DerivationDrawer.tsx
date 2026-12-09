@@ -30,7 +30,7 @@ export function DerivationDrawer({ title, steps }: DerivationDrawerProps) {
         <div className="flex items-center gap-2.5 min-w-0">
           <BookOpen className="w-4 h-4 text-[var(--accent)] shrink-0" />
           <div className="min-w-0">
-            <span className="font-serif text-lg font-semibold text-[var(--ink-primary)] block sm:inline">
+            <span className="font-grotesk text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)] block sm:inline">
               Exam Theory Proof &amp; Derivation
             </span>
             <span className="text-sm text-[var(--ink-muted)] sm:ml-2 block sm:inline truncate">

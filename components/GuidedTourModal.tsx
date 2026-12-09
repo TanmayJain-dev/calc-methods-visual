@@ -89,7 +89,7 @@ export function GuidedTourModal({ isOpen, onClose }: GuidedTourModalProps) {
           </div>
           <h3
             id="tour-modal-title"
-            className="font-serif text-xl font-semibold text-[var(--ink-primary)]"
+            className="font-grotesk text-xl font-bold tracking-tight text-[var(--ink-primary)]"
           >
             {current.title}
           </h3>

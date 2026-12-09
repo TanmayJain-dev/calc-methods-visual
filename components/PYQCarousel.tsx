@@ -28,7 +28,7 @@ export function PYQCarousel({ pyqs }: PYQCarouselProps) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <Award className="w-4 h-4 text-[var(--accent)] shrink-0" />
-          <h3 className="font-serif text-lg font-semibold text-[var(--ink-primary)]">
+          <h3 className="font-grotesk text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)]">
             Solved University Exam Questions (PYQs)
           </h3>
           <span className="text-xs font-mono text-[var(--accent)] tabular-nums">
