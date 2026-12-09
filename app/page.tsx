@@ -207,10 +207,10 @@ export default function LandingPage() {
 
             <Link
               href="/studio"
-              className="font-grotesk text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg bg-[var(--ink-primary)] text-[var(--bg-surface)] hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] transition-colors inline-flex items-center gap-1.5"
+              className="font-grotesk text-xs sm:text-sm font-medium px-3 sm:px-3.5 py-2 rounded-lg bg-[var(--ink-primary)] text-[var(--bg-surface)] hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <span>Open Studio</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </Link>
           </div>
         </div>
@@ -218,7 +218,7 @@ export default function LandingPage() {
 
       {/* Scene 1: Cinematic Observatory Hero */}
       <section className="relative overflow-hidden border-b border-[var(--border-subtle)]">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 lg:py-16 min-h-[calc(100svh-4rem)] flex flex-col justify-center">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-16 lg:min-h-[calc(100svh-4rem)] flex flex-col lg:justify-center">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Editorial Copy Column */}
             <div
@@ -259,11 +259,11 @@ export default function LandingPage() {
                 </a>
               </div>
 
-              <div className="pt-5 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-xs text-[var(--ink-muted)] tabular-nums">
+              <div className="pt-5 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-x-4 sm:gap-x-5 gap-y-1.5 font-mono text-xs text-[var(--ink-muted)] tabular-nums">
                 <span>{TOPICS.length} interactive topics</span>
-                <span aria-hidden="true">&middot;</span>
+                <span className="hidden sm:inline" aria-hidden="true">&middot;</span>
                 <span>4 complete syllabus units</span>
-                <span aria-hidden="true">&middot;</span>
+                <span className="hidden sm:inline" aria-hidden="true">&middot;</span>
                 <span>2022&ndash;2025 solved PYQs</span>
               </div>
             </div>
