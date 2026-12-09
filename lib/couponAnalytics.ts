@@ -13,23 +13,17 @@ export interface CouponCopyEvent {
   uploadedAt: string;
 }
 
-export interface CouponCopyStats {
-  configured: boolean;
-  uniqueUsers: number;
-  uniqueDeviceNetworks: number;
-  byCode: Record<AheadCoupon, number>;
-  bySource: Record<CouponCopySource, number>;
-  recent: CouponCopyEvent[];
-}
-
 export function hashVisitorId(visitorId: string): string {
   return crypto.createHash('sha256').update(visitorId).digest('hex').slice(0, 24);
 }
 
-export function computeNetTag(ip: string, userAgent: string): string {
+/**
+ * Hashes client IP only so multiple devices on the same Wi-Fi/network share one netTag.
+ */
+export function computeNetTag(ip: string): string {
   return crypto
     .createHash('sha256')
-    .update(`${ip}|${userAgent}`)
+    .update(ip)
     .digest('hex')
     .slice(0, 10);
 }
@@ -49,7 +43,7 @@ export async function recordUniqueCouponCopy(params: {
   }
 
   const visitorHash = hashVisitorId(params.visitorId);
-  const netTag = computeNetTag(params.ip, params.userAgent);
+  const netTag = computeNetTag(params.ip);
   const lockPath = `${LOCK_PREFIX}${visitorHash}.txt`;
 
   try {
@@ -90,18 +84,12 @@ export async function recordUniqueCouponCopy(params: {
 /**
  * Reads all unique coupon copy events in a single list() call by decoding structured pathnames.
  */
-export async function getCouponCopyStats(): Promise<CouponCopyStats> {
-  const empty: CouponCopyStats = {
-    configured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
-    uniqueUsers: 0,
-    uniqueDeviceNetworks: 0,
-    byCode: { AHDGARV: 0, AHDPRACHI: 0 },
-    bySource: { floating: 0, footer: 0 },
-    recent: [],
-  };
-
+export async function getAllCouponCopyEvents(): Promise<{
+  configured: boolean;
+  events: CouponCopyEvent[];
+}> {
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
-    return empty;
+    return { configured: false, events: [] };
   }
 
   const events: CouponCopyEvent[] = [];
@@ -134,19 +122,5 @@ export async function getCouponCopyStats(): Promise<CouponCopyStats> {
 
   events.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
 
-  const networks = new Set<string>();
-  for (const ev of events) {
-    empty.byCode[ev.code] += 1;
-    empty.bySource[ev.source] += 1;
-    networks.add(ev.netTag);
-  }
-
-  return {
-    configured: true,
-    uniqueUsers: events.length,
-    uniqueDeviceNetworks: networks.size,
-    byCode: empty.byCode,
-    bySource: empty.bySource,
-    recent: events.slice(0, 50),
-  };
+  return { configured: true, events };
 }
