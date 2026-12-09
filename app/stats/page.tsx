@@ -126,13 +126,13 @@ export default async function CouponStatsPage() {
             </section>
 
             <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
-              <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between">
+              <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <h2 className="font-grotesk text-sm font-bold">
                   Recent Unique Copies (Last {stats.recent.length})
                 </h2>
                 <span className="text-[11px] font-mono text-[var(--ink-muted)] inline-flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                  Deduplicated via HttpOnly cookie + localStorage + Blob lock
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  Counted once per visitor
                 </span>
               </div>
 

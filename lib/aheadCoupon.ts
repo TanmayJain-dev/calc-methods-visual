@@ -35,9 +35,9 @@ export function reportUniqueCouponCopy(
 
   inFlightCopyReport = fetch('/api/coupon-copy', {
     method: 'POST',
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code, source }),
-    keepalive: true,
   })
     .then((res) => {
       if (res.ok) {
