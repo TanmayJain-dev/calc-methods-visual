@@ -21,7 +21,7 @@ import { VideoLectureCard } from '../../components/VideoLectureCard';
 import { SiteFooter } from '../../components/SiteFooter';
 import { IpuArchiveView } from '../../components/IpuArchiveView';
 import { BorderlessPdfViewer, ActivePdfDocument } from '../../components/BorderlessPdfViewer';
-import { AheadBrandButton, AheadPromoWidget } from '../../components/AheadPromoWidget';
+import { AheadPromoWidget } from '../../components/AheadPromoWidget';
 import { CalcMethodsLogo } from '../../components/CalcMethodsLogo';
 import {
   BookOpen,
@@ -53,7 +53,6 @@ function StudioWorkspace() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [visitedTopics, setVisitedTopics] = useState<Set<string>>(() => new Set([TOPICS[0].id]));
   const [activePdf, setActivePdf] = useState<ActivePdfDocument | null>(null);
-  const [aheadOpen, setAheadOpen] = useState(false);
 
   useEffect(() => {
     const initialTheme = document.documentElement.getAttribute('data-theme');
@@ -240,17 +239,20 @@ function StudioWorkspace() {
             </button>
           </nav>
 
-          {/* Right Controls: Ahead + Connect + ? + Sun/Moon */}
+          {/* Right Controls: Tanmay LinkedIn Profile + ? + Sun/Moon */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <AheadBrandButton onClick={() => setAheadOpen(true)} compact />
-
             <a
               href="https://www.linkedin.com/in/tanmay-jain-dev/"
               target="_blank"
               rel="noopener noreferrer"
-              title="Built by Tanmay Jain — Connect on LinkedIn"
-              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[#0A66C2] hover:text-[#0A66C2] transition-colors"
+              title="Built by Tanmay Jain — LinkedIn"
+              className="inline-flex items-center gap-1.5 pl-1 pr-2 sm:pr-2.5 py-1 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[#0A66C2] hover:text-[#0A66C2] transition-colors"
             >
+              <img
+                src="/brand/tanmay-avatar.jpg"
+                alt="Tanmay Jain"
+                className="w-5 h-5 rounded-full object-cover ring-1 ring-[var(--accent)]/60 shrink-0"
+              />
               <svg
                 className="w-3.5 h-3.5 text-[#0A66C2] shrink-0"
                 viewBox="0 0 24 24"
@@ -259,7 +261,7 @@ function StudioWorkspace() {
               >
                 <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
               </svg>
-              <span className="hidden lg:inline">Connect</span>
+              <span className="hidden sm:inline">LinkedIn</span>
             </a>
 
             <button
@@ -461,8 +463,8 @@ function StudioWorkspace() {
                     </h2>
                   </div>
 
-                  {/* Compact Top Prev / Next Controls (desktop: offset left of hanging Ahead badge; mobile uses sticky bottom bar) */}
-                  <div className="hidden lg:flex items-center gap-1.5 shrink-0 pt-0.5 lg:mr-14">
+                  {/* Compact Top Prev / Next Controls (desktop: offset left of larger hanging Ahead bubble) */}
+                  <div className="hidden lg:flex items-center gap-1.5 shrink-0 pt-0.5 lg:mr-16">
                     <button
                       type="button"
                       disabled={!prevTopic}
@@ -718,10 +720,7 @@ function StudioWorkspace() {
       )}
 
       {/* AheadOfficial Hanging Balloon / Coupon Popover */}
-      <AheadPromoWidget
-        externalOpen={aheadOpen}
-        onExternalClose={() => setAheadOpen(false)}
-      />
+      <AheadPromoWidget />
 
       {/* Borderless Google-Drive-style In-Tab PDF Viewer */}
       <BorderlessPdfViewer doc={activePdf} onClose={() => setActivePdf(null)} />

@@ -42,11 +42,11 @@ export function SiteFooter() {
           {/* AheadOfficial Blue Course Partner Card */}
           <div className="flex items-center gap-2.5 rounded-xl border border-[#26C6F9]/30 bg-[#0A1C4A]/70 px-3 py-2">
             <a
-              href="https://aheadofficial.in"
+              href="https://aheadofficial.in/course/y2-computational-methods"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#0B2E96] to-[#1342C6] hover:brightness-110 text-white text-xs font-semibold border border-[#26C6F9]/35 transition-all shrink-0"
-              title="Full IPU video courses on aheadofficial.in"
+              title="Computational Methods full video course on AheadOfficial"
             >
               <img
                 src="/brand/ahead-icon.svg"
