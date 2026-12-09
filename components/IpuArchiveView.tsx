@@ -25,7 +25,7 @@ export function IpuArchiveView({ mode, onOpenPdf }: IpuArchiveViewProps) {
         <div className="border-b border-[var(--border-subtle)] pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-1.5">
             <p className="text-xs font-mono text-[var(--accent)] font-semibold">
-              GGSIPU Examination Archive &middot; Typeset Papers + Solved Keys
+              GGSIPU Examination Archive &middot; Question Papers + Solved Keys
             </p>
             <h2 className="font-grotesk text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
               IPU Past Year Question Papers ({IPU_PYQ_PAPERS.length})
@@ -152,13 +152,13 @@ export function IpuArchiveView({ mode, onOpenPdf }: IpuArchiveViewProps) {
     <div className="space-y-6">
       <div className="border-b border-[var(--border-subtle)] pb-4 space-y-1.5">
         <p className="text-xs font-mono text-[var(--converged)] font-semibold">
-          Curated Study Library &middot; Duplicates &amp; Blurry Scans Filtered Out
+          Curated Study Library &middot; Formula Sheets &amp; Faculty Notes
         </p>
         <h2 className="font-grotesk text-2xl sm:text-3xl font-bold tracking-tight text-[var(--ink-primary)]">
           Approved Lecture Notes &amp; Formula Sheets ({CURATED_NOTES.length})
         </h2>
         <p className="text-[15px] text-[var(--ink-secondary)] max-w-3xl">
-          Hand-vetted from the CampusIQ vault with redundant copies removed — includes the 5-page Formula Cheat Sheet, complete handwritten faculty notes for Units 1–4, and worked numerical assignments.
+          Includes the 5-page Formula Cheat Sheet, complete handwritten faculty notes for Units 1–4, and worked numerical assignments.
         </p>
       </div>
 

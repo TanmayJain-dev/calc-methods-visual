@@ -33,7 +33,7 @@ export function SiteFooter() {
             </span>
           </div>
           <p className="text-xs font-mono text-[#A8A090]">
-            Units 1&ndash;4 &middot; Interactive Numerical Visualizer, Typeset IPU PYQs &amp; Timed Mock Exams
+            Units 1&ndash;4 &middot; Interactive Numerical Visualizer, IPU PYQs &amp; Timed Mock Exams
           </p>
         </div>
 
