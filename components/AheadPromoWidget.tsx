@@ -2,14 +2,18 @@
 
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, Sparkles, X } from 'lucide-react';
-import { AHEAD_COURSE_URL, useAheadCoupon } from '../lib/aheadCoupon';
+import {
+  AHEAD_COURSE_URL,
+  type AheadCoupon,
+  pickRandomAheadCoupon,
+} from '../lib/aheadCoupon';
 
 /**
  * Unobtrusive hanging medallion below the top bar promoting the Computational Methods
- * course on AheadOfficial with one-click randomized coupon copy.
+ * course on AheadOfficial with a fresh 50/50 coupon roll on each click.
  */
 export function AheadPromoWidget() {
-  const couponCode = useAheadCoupon();
+  const [couponCode, setCouponCode] = useState<AheadCoupon>('AHDGARV');
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [balloonDismissed, setBalloonDismissed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -33,6 +37,17 @@ export function AheadPromoWidget() {
     } catch {
       // Ignore
     }
+  };
+
+  const handleTogglePopover = () => {
+    setPopoverOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        setCouponCode(pickRandomAheadCoupon());
+        setCopied(false);
+      }
+      return next;
+    });
   };
 
   const handleCopyCoupon = async () => {
@@ -60,8 +75,8 @@ export function AheadPromoWidget() {
         <div className="relative pointer-events-auto group">
           <button
             type="button"
-            onClick={() => setPopoverOpen((prev) => !prev)}
-            title={`Computational Methods Full Course on AheadOfficial • Click for ${couponCode} discount code`}
+            onClick={handleTogglePopover}
+            title="Computational Methods Full Course on AheadOfficial • Click for discount code"
             className="w-11 h-11 md:w-14 md:h-14 rounded-full bg-gradient-to-br from-[#0A1C4A] via-[#0B2E96] to-[#061233] border-2 border-[#26C6F9]/80 shadow-[0_10px_28px_rgba(11,46,150,0.45)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform motion-safe:animate-[aheadSway_4.5s_ease-in-out_infinite] hover:[animation-play-state:paused]"
           >
             <img

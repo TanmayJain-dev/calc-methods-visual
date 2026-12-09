@@ -1,17 +1,47 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, Copy, ExternalLink } from 'lucide-react';
 import { CalcMethodsLogo } from './CalcMethodsLogo';
-import { AHEAD_COURSE_URL, useAheadCoupon } from '../lib/aheadCoupon';
+import {
+  AHEAD_COURSE_URL,
+  type AheadCoupon,
+  pickRandomAheadCoupon,
+} from '../lib/aheadCoupon';
 
 export function SiteFooter() {
-  const couponCode = useAheadCoupon();
+  const [couponCode, setCouponCode] = useState<AheadCoupon | null>(null);
   const [copied, setCopied] = useState(false);
+  const aheadCardRef = useRef<HTMLDivElement>(null);
 
-  const handleCopyCode = async () => {
+  useEffect(() => {
+    if (!couponCode) return;
+    const handleOutside = (e: PointerEvent) => {
+      if (aheadCardRef.current && !aheadCardRef.current.contains(e.target as Node)) {
+        setCouponCode(null);
+        setCopied(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    return () => document.removeEventListener('pointerdown', handleOutside);
+  }, [couponCode]);
+
+  const handleRevealOnHover = () => {
+    setCouponCode((prev) => prev ?? pickRandomAheadCoupon());
+  };
+
+  const handleHideOnLeave = () => {
+    setCouponCode(null);
+    setCopied(false);
+  };
+
+  const handleCopyOrReveal = async () => {
+    const active = couponCode ?? pickRandomAheadCoupon();
+    if (!couponCode) {
+      setCouponCode(active);
+    }
     try {
-      await navigator.clipboard.writeText(couponCode);
+      await navigator.clipboard.writeText(active);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -42,7 +72,12 @@ export function SiteFooter() {
         {/* Center/Right: AheadOfficial Partner Strip + Tanmay Jain Profile Attribution */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           {/* AheadOfficial Blue Course Partner Card */}
-          <div className="flex items-center gap-2.5 rounded-xl border border-[#26C6F9]/30 bg-[#0A1C4A]/70 px-3 py-2">
+          <div
+            ref={aheadCardRef}
+            onMouseEnter={handleRevealOnHover}
+            onMouseLeave={handleHideOnLeave}
+            className="flex items-center gap-2.5 rounded-xl border border-[#26C6F9]/30 bg-[#0A1C4A]/70 px-3 py-2"
+          >
             <a
               href={AHEAD_COURSE_URL}
               target="_blank"
@@ -59,19 +94,31 @@ export function SiteFooter() {
               <ExternalLink className="w-3 h-3 text-[#7DD3FC]" />
             </a>
 
-            <div className="flex flex-col text-[11px] leading-tight">
+            <div className="flex flex-col text-[11px] leading-tight min-w-[118px]">
               <span className="text-slate-300 font-medium">Full IPU Courses</span>
               <button
                 type="button"
-                onClick={handleCopyCode}
-                title={`Click to copy Ahead discount code ${couponCode}`}
-                className="inline-flex items-center gap-1 font-mono font-bold text-[#7DD3FC] hover:text-white text-left mt-0.5"
+                onClick={handleCopyOrReveal}
+                title={
+                  couponCode
+                    ? `Click to copy Ahead discount code ${couponCode}`
+                    : 'Hover or click to reveal your Ahead discount code'
+                }
+                className="inline-flex items-center gap-1 font-mono font-bold text-[#7DD3FC] hover:text-white text-left mt-0.5 cursor-pointer"
               >
-                <span>Code: {couponCode}</span>
-                {copied ? (
-                  <Check className="w-3 h-3 text-emerald-400" />
+                {couponCode ? (
+                  <>
+                    <span>Code: {couponCode}</span>
+                    {copied ? (
+                      <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                    ) : (
+                      <Copy className="w-3 h-3 opacity-80 shrink-0" />
+                    )}
+                  </>
                 ) : (
-                  <Copy className="w-3 h-3 opacity-80" />
+                  <span className="underline decoration-dotted underline-offset-2">
+                    Reveal Code
+                  </span>
                 )}
               </button>
             </div>
