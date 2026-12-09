@@ -3,13 +3,15 @@
 import React, { useState } from 'react';
 import { ArrowUpRight, Check, Copy, ExternalLink } from 'lucide-react';
 import { CalcMethodsLogo } from './CalcMethodsLogo';
+import { AHEAD_COURSE_URL, useAheadCoupon } from '../lib/aheadCoupon';
 
 export function SiteFooter() {
+  const couponCode = useAheadCoupon();
   const [copied, setCopied] = useState(false);
 
   const handleCopyCode = async () => {
     try {
-      await navigator.clipboard.writeText('AHDGARV');
+      await navigator.clipboard.writeText(couponCode);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -42,7 +44,7 @@ export function SiteFooter() {
           {/* AheadOfficial Blue Course Partner Card */}
           <div className="flex items-center gap-2.5 rounded-xl border border-[#26C6F9]/30 bg-[#0A1C4A]/70 px-3 py-2">
             <a
-              href="https://aheadofficial.in/course/y2-computational-methods"
+              href={AHEAD_COURSE_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#0B2E96] to-[#1342C6] hover:brightness-110 text-white text-xs font-semibold border border-[#26C6F9]/35 transition-all shrink-0"
@@ -62,10 +64,10 @@ export function SiteFooter() {
               <button
                 type="button"
                 onClick={handleCopyCode}
-                title="Click to copy Ahead discount code AHDGARV"
+                title={`Click to copy Ahead discount code ${couponCode}`}
                 className="inline-flex items-center gap-1 font-mono font-bold text-[#7DD3FC] hover:text-white text-left mt-0.5"
               >
-                <span>Code: AHDGARV</span>
+                <span>Code: {couponCode}</span>
                 {copied ? (
                   <Check className="w-3 h-3 text-emerald-400" />
                 ) : (

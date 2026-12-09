@@ -46,10 +46,117 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
+const SITE_URL = "https://calcmethods.vercel.app";
+const GOOGLE_VERIFICATION =
+  process.env.GOOGLE_SITE_VERIFICATION ||
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+
 export const metadata: Metadata = {
-  title: "CalcMethods • Computational Methods Exam & Visual Studio",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "CalcMethods — Computational Methods (ES-201) Visual Studio & IPU PYQs",
+    template: "%s | CalcMethods",
+  },
   description:
-    "Learn Computational Methods from scratch — plain-English intuition, interactive graphs, step-by-step hand calculations, exam answer templates, and solved university PYQs across Units 1–4.",
+    "Interactive Computational Methods (ES-201) exam studio built by Tanmay Jain. Learn Bisection, Newton-Raphson, Secant, Lagrange, Simpson, Romberg, Gauss Quadrature, LU & RK4 with live graphs, solved IPU PYQs (2022–2026), notes, and timed mock exams.",
+  keywords: [
+    "CalcMethods",
+    "Computational Methods",
+    "ES-201",
+    "IPU PYQ",
+    "GGSIPU Computational Methods",
+    "Numerical Methods Visualizer",
+    "Newton Raphson visual",
+    "Bisection method calculator",
+    "Romberg integration steps",
+    "Tanmay Jain",
+  ],
+  authors: [{ name: "Tanmay Jain", url: "https://www.linkedin.com/in/tanmay-jain-dev/" }],
+  creator: "Tanmay Jain",
+  publisher: "Tanmay Jain",
+  applicationName: "CalcMethods",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: SITE_URL,
+    siteName: "CalcMethods",
+    title: "CalcMethods — Computational Methods (ES-201) Visual Studio",
+    description:
+      "Interactive numerical methods studio with visual convergence graphs, step-by-step hand calculations, 12 solved GGSIPU PYQs, notes, and practice exams. Built by Tanmay Jain.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "CalcMethods — Computational Methods (ES-201) Visual Studio",
+    description:
+      "Learn Computational Methods (ES-201) visually with interactive solvers, solved IPU PYQs & timed mock exams. Built by Tanmay Jain.",
+    creator: "Tanmay Jain",
+  },
+  verification: GOOGLE_VERIFICATION ? { google: GOOGLE_VERIFICATION } : undefined,
+};
+
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Person",
+      "@id": `${SITE_URL}/#author`,
+      name: "Tanmay Jain",
+      url: "https://www.linkedin.com/in/tanmay-jain-dev/",
+      sameAs: [
+        "https://www.linkedin.com/in/tanmay-jain-dev/",
+        "https://github.com/TanmayJain-dev",
+      ],
+      affiliation: {
+        "@type": "CollegeOrUniversity",
+        name: "Maharaja Agrasen Institute of Technology (GGSIPU)",
+      },
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: "CalcMethods",
+      alternateName: "CalcMethods — Computational Methods (ES-201)",
+      url: SITE_URL,
+      author: { "@id": `${SITE_URL}/#author` },
+      creator: { "@id": `${SITE_URL}/#author` },
+      copyrightHolder: { "@id": `${SITE_URL}/#author` },
+      inLanguage: "en-IN",
+    },
+    {
+      "@type": "WebApplication",
+      "@id": `${SITE_URL}/#app`,
+      name: "CalcMethods Studio",
+      url: `${SITE_URL}/studio`,
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Any",
+      isAccessibleForFree: true,
+      author: { "@id": `${SITE_URL}/#author` },
+      creator: { "@id": `${SITE_URL}/#author` },
+      about: {
+        "@type": "Course",
+        name: "Computational Methods (ES-201)",
+        courseCode: "ES-201",
+        provider: {
+          "@type": "Person",
+          "@id": `${SITE_URL}/#author`,
+        },
+      },
+    },
+  ],
 };
 
 const THEME_INIT_SCRIPT = `
@@ -76,6 +183,10 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+        />
       </head>
       <body className="min-h-full flex flex-col bg-[var(--bg-workspace)] text-[var(--ink-primary)]">
         {children}

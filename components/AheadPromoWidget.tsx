@@ -2,15 +2,14 @@
 
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, Sparkles, X } from 'lucide-react';
-
-const COUPON_CODE = 'AHDGARV';
-const AHEAD_COURSE_URL = 'https://aheadofficial.in/course/y2-computational-methods';
+import { AHEAD_COURSE_URL, useAheadCoupon } from '../lib/aheadCoupon';
 
 /**
  * Unobtrusive hanging medallion below the top bar promoting the Computational Methods
- * course on AheadOfficial with one-click AHDGARV coupon copy.
+ * course on AheadOfficial with one-click randomized coupon copy.
  */
 export function AheadPromoWidget() {
+  const couponCode = useAheadCoupon();
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [balloonDismissed, setBalloonDismissed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -38,7 +37,7 @@ export function AheadPromoWidget() {
 
   const handleCopyCoupon = async () => {
     try {
-      await navigator.clipboard.writeText(COUPON_CODE);
+      await navigator.clipboard.writeText(couponCode);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -62,7 +61,7 @@ export function AheadPromoWidget() {
           <button
             type="button"
             onClick={() => setPopoverOpen((prev) => !prev)}
-            title="Computational Methods Full Course on AheadOfficial • Click for AHDGARV discount code"
+            title={`Computational Methods Full Course on AheadOfficial • Click for ${couponCode} discount code`}
             className="w-11 h-11 md:w-14 md:h-14 rounded-full bg-gradient-to-br from-[#0A1C4A] via-[#0B2E96] to-[#061233] border-2 border-[#26C6F9]/80 shadow-[0_10px_28px_rgba(11,46,150,0.45)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform motion-safe:animate-[aheadSway_4.5s_ease-in-out_infinite] hover:[animation-play-state:paused]"
           >
             <img
@@ -134,7 +133,7 @@ export function AheadPromoWidget() {
                   Coupon Code
                 </div>
                 <div className="font-mono text-sm font-extrabold tracking-widest text-[#0B2E96] dark:text-[#38BDF8]">
-                  {COUPON_CODE}
+                  {couponCode}
                 </div>
               </div>
 
