@@ -116,14 +116,28 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
 
       {/* Borderless Floating Document Sheet */}
       <div
-        className="w-full max-w-[920px] h-[calc(100vh-5.5rem)] rounded-lg overflow-hidden shadow-[0_25px_80px_-15px_rgba(0,0,0,0.9)] bg-white"
+        className="w-full max-w-[920px] h-[calc(100vh-5.5rem)] rounded-lg overflow-hidden shadow-[0_25px_80px_-15px_rgba(0,0,0,0.9)] bg-white flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Pinch-to-Zoom Helper Bar (many phone browsers don't scroll multi-page iframes smoothly) */}
+        <div className="sm:hidden px-3 py-2 bg-[#F8F6F0] border-b border-[#D2CCC0] flex items-center justify-between gap-2 text-[11px] text-[#14181F]">
+          <span className="font-medium truncate">On mobile? Open full PDF for pinch-zoom.</span>
+          <a
+            href={activeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-2.5 py-1 rounded-md bg-[#C2410C] text-white font-semibold shrink-0 inline-flex items-center gap-1"
+          >
+            Open PDF
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
+
         <iframe
           key={activeUrl}
           src={`${activeUrl}#toolbar=0&navpanes=0&view=FitH`}
           title={`${doc.title} (${activeLabel})`}
-          className="w-full h-full border-0 block bg-white"
+          className="w-full flex-1 border-0 block bg-white"
         />
       </div>
     </div>

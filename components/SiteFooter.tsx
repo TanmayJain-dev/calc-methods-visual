@@ -1,47 +1,126 @@
-import React from 'react';
-import { ArrowUpRight } from 'lucide-react';
+'use client';
+
+import React, { useState } from 'react';
+import { ArrowUpRight, Check, Copy, ExternalLink } from 'lucide-react';
 
 export function SiteFooter() {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText('AHDGARV');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    }
+  };
+
   return (
-    <footer className="border-t border-[var(--border-main)] bg-[var(--bg-surface)] px-4 lg:px-8 py-5 mt-auto">
-      <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="text-sm font-medium text-[var(--ink-primary)]">
-            CalcMethods{' '}
-            <span className="font-normal text-[var(--ink-muted)]">&middot; Computational Methods (ES-201)</span>
+    <footer className="mt-10 border-t-2 border-[var(--accent)] bg-[#0E131B] text-slate-100 px-4 sm:px-6 lg:px-8 py-7">
+      <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        {/* Left: CalcMethods Brand */}
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-[#C2410C] text-white shadow-xs">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-4 h-4"
+                aria-hidden="true"
+              >
+                <path d="M3 17c4-10 10-10 18-10" />
+                <path d="M7 20L19 4" strokeOpacity="0.7" />
+                <circle cx="13" cy="11.5" r="2" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+            <span className="font-grotesk text-base font-bold tracking-tight text-white">
+              CalcMethods
+            </span>
+            <span className="text-xs font-mono text-slate-400">
+              &middot; Computational Methods (ES-201)
+            </span>
           </div>
-          <p className="text-xs font-mono text-[var(--ink-muted)]">
-            Units 1&ndash;4 &middot; Interactive Graphs, Exam Rubrics &amp; Solved PYQs
+          <p className="text-xs font-mono text-slate-400">
+            Units 1&ndash;4 &middot; Interactive Numerical Visualizer, Typeset IPU PYQs &amp; Timed Mock Exams
           </p>
         </div>
 
-        <a
-          href="https://www.linkedin.com/in/tanmay-jain-dev/"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Connect with Tanmay Jain on LinkedIn"
-          className="group inline-flex items-center justify-between sm:justify-start gap-3 rounded-xl border border-[var(--border-main)] bg-[var(--bg-elevated)] hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] px-3.5 py-2 transition-colors self-start sm:self-auto"
-        >
-          <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#0A66C2] text-white shrink-0">
-            <svg
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
-              className="w-3.5 h-3.5"
+        {/* Center/Right: AheadOfficial Partner Strip + Tanmay Jain Profile Attribution */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          {/* AheadOfficial Blue Course Partner Card */}
+          <div className="flex items-center gap-2.5 rounded-xl border border-[#26C6F9]/30 bg-[#0A1C4A]/70 px-3 py-2">
+            <a
+              href="https://aheadofficial.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#0B2E96] to-[#1342C6] hover:brightness-110 text-white text-xs font-semibold border border-[#26C6F9]/35 transition-all shrink-0"
+              title="Full IPU video courses on aheadofficial.in"
             >
-              <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
-            </svg>
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="text-xs font-semibold text-[var(--ink-primary)] group-hover:text-[var(--accent)] transition-colors">
-              Built by Tanmay Jain
+              <img
+                src="/brand/ahead-icon.svg"
+                alt="Ahead"
+                className="w-4 h-4 rounded-xs shrink-0"
+              />
+              <span>Ahead</span>
+              <ExternalLink className="w-3 h-3 text-[#7DD3FC]" />
+            </a>
+
+            <div className="flex flex-col text-[11px] leading-tight">
+              <span className="text-slate-300 font-medium">Full IPU Courses</span>
+              <button
+                type="button"
+                onClick={handleCopyCode}
+                title="Click to copy Ahead discount code AHDGARV"
+                className="inline-flex items-center gap-1 font-mono font-bold text-[#7DD3FC] hover:text-white text-left mt-0.5"
+              >
+                <span>Code: AHDGARV</span>
+                {copied ? (
+                  <Check className="w-3 h-3 text-emerald-400" />
+                ) : (
+                  <Copy className="w-3 h-3 opacity-80" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Built by Tanmay Jain Card with Avatar */}
+          <a
+            href="https://www.linkedin.com/in/tanmay-jain-dev/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Connect with Tanmay Jain on LinkedIn"
+            className="group inline-flex items-center justify-between sm:justify-start gap-3 rounded-xl border border-slate-700/80 bg-[#151C28] hover:border-[#FB923C] px-3.5 py-2 transition-colors"
+          >
+            <img
+              src="/brand/tanmay-avatar.jpg"
+              alt="Tanmay Jain"
+              className="w-9 h-9 rounded-full object-cover ring-2 ring-[#FB923C]/60 shrink-0"
+            />
+            <span className="flex flex-col leading-tight">
+              <span className="text-xs font-bold text-white group-hover:text-[#FB923C] transition-colors">
+                Built by Tanmay Jain
+              </span>
+              <span className="text-[11px] font-mono text-slate-400 inline-flex items-center gap-1 mt-0.5">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  className="w-3 h-3 text-[#38BDF8]"
+                >
+                  <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+                </svg>
+                Connect on LinkedIn
+              </span>
             </span>
-            <span className="text-[11px] font-mono text-[var(--ink-muted)]">
-              Connect on LinkedIn
-            </span>
-          </span>
-          <ArrowUpRight className="w-3.5 h-3.5 text-[var(--ink-muted)] group-hover:text-[var(--accent)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
-        </a>
+            <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-[#FB923C] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform shrink-0" />
+          </a>
+        </div>
       </div>
     </footer>
   );

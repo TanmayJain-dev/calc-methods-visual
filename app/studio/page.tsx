@@ -21,6 +21,7 @@ import { VideoLectureCard } from '../../components/VideoLectureCard';
 import { SiteFooter } from '../../components/SiteFooter';
 import { IpuArchiveView } from '../../components/IpuArchiveView';
 import { BorderlessPdfViewer, ActivePdfDocument } from '../../components/BorderlessPdfViewer';
+import { AheadBrandButton, AheadPromoWidget } from '../../components/AheadPromoWidget';
 import {
   BookOpen,
   ChevronLeft,
@@ -51,6 +52,7 @@ function StudioWorkspace() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [visitedTopics, setVisitedTopics] = useState<Set<string>>(() => new Set([TOPICS[0].id]));
   const [activePdf, setActivePdf] = useState<ActivePdfDocument | null>(null);
+  const [aheadOpen, setAheadOpen] = useState(false);
 
   useEffect(() => {
     const initialTheme = document.documentElement.getAttribute('data-theme');
@@ -170,18 +172,31 @@ function StudioWorkspace() {
 
             <Link
               href="/"
-              className="flex items-center gap-2 min-w-0 hover:opacity-85 transition-opacity"
+              className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition-opacity"
               title="Back to CalcMethods Home"
             >
-              <div className="w-7 h-7 rounded-md bg-[var(--accent)] text-[var(--accent-ink)] flex items-center justify-center font-mono font-bold text-xs shrink-0">
-                CM
+              <div className="w-8 h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] flex items-center justify-center shadow-xs shrink-0">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-4.5 h-4.5"
+                  aria-hidden="true"
+                >
+                  <path d="M3 17c4-10 10-10 18-10" />
+                  <path d="M7 20L19 4" strokeOpacity="0.68" />
+                  <circle cx="13" cy="11.5" r="2.1" fill="currentColor" stroke="none" />
+                </svg>
               </div>
               <div className="min-w-0 flex flex-col">
-                <span className="font-grotesk text-sm sm:text-base font-bold tracking-tight text-[var(--ink-primary)] truncate leading-none">
-                  Computational Methods
+                <span className="font-grotesk text-base sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] truncate leading-none">
+                  CalcMethods
                 </span>
-                <span className="text-[11px] font-medium text-[var(--ink-muted)] truncate leading-tight hidden sm:block">
-                  CalcMethods Studio
+                <span className="text-[10px] sm:text-[11px] font-medium text-[var(--ink-muted)] truncate leading-tight mt-0.5">
+                  Computational Methods (ES-201)
                 </span>
               </div>
             </Link>
@@ -239,14 +254,16 @@ function StudioWorkspace() {
             </button>
           </nav>
 
-          {/* Right Controls: Connect + ? + Sun/Moon */}
+          {/* Right Controls: Ahead + Connect + ? + Sun/Moon */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <AheadBrandButton onClick={() => setAheadOpen(true)} compact />
+
             <a
               href="https://www.linkedin.com/in/tanmay-jain-dev/"
               target="_blank"
               rel="noopener noreferrer"
               title="Built by Tanmay Jain — Connect on LinkedIn"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[#0A66C2] hover:text-[#0A66C2] transition-colors"
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[#0A66C2] hover:text-[#0A66C2] transition-colors"
             >
               <svg
                 className="w-3.5 h-3.5 text-[#0A66C2] shrink-0"
@@ -256,7 +273,7 @@ function StudioWorkspace() {
               >
                 <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
               </svg>
-              <span className="hidden sm:inline">Connect</span>
+              <span className="hidden lg:inline">Connect</span>
             </a>
 
             <button
@@ -672,10 +689,53 @@ function StudioWorkspace() {
           )}
 
           {activeTab === 'mock' && <MockExamSimulator />}
-
-          <SiteFooter />
         </main>
       </div>
+
+      {/* Full-Width High-Contrast Footer */}
+      <div className={activeTab === 'methods' ? 'pb-14 lg:pb-0' : ''}>
+        <SiteFooter />
+      </div>
+
+      {/* Sticky Thumb-Friendly Mobile Bottom Topic Switcher */}
+      {activeTab === 'methods' && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-25 border-t border-[var(--border-main)] bg-[var(--bg-surface)]/95 backdrop-blur-md px-3 py-2 flex items-center justify-between gap-2 shadow-[0_-8px_24px_rgba(0,0,0,0.08)]">
+          <button
+            type="button"
+            disabled={!prevTopic}
+            onClick={() => prevTopic && handleSelectTopic(prevTopic.id)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--ink-primary)] disabled:opacity-35"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Prev
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="flex-1 max-w-[190px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-main)] text-xs font-bold text-[var(--ink-primary)] truncate"
+          >
+            <Layers className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+            Topics ({activeIndex + 1}/{TOPICS.length})
+          </button>
+
+          <button
+            type="button"
+            disabled={!nextTopic}
+            onClick={() => nextTopic && handleSelectTopic(nextTopic.id)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-ink)] text-xs font-semibold disabled:opacity-35"
+          >
+            Next
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {/* AheadOfficial Hanging Balloon / Coupon Popover */}
+      <AheadPromoWidget
+        externalOpen={aheadOpen}
+        onExternalClose={() => setAheadOpen(false)}
+      />
 
       {/* Borderless Google-Drive-style In-Tab PDF Viewer */}
       <BorderlessPdfViewer doc={activePdf} onClose={() => setActivePdf(null)} />

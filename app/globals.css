@@ -152,6 +152,25 @@ body {
   background: var(--ink-muted);
 }
 
+@keyframes aheadSway {
+  0%, 100% {
+    transform: rotate(-2.5deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(2.5deg) translateY(2px);
+  }
+}
+
+@media (max-width: 640px) {
+  .katex-display {
+    font-size: 0.88em;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    padding-bottom: 4px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
