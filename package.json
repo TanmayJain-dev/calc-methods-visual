@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "katex": "^0.16.11",
     "lucide-react": "^1.41.0",
     "mathjs": "^14.2.1",
