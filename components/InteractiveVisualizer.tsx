@@ -1589,11 +1589,17 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
             <div className="px-3 py-2 rounded bg-[var(--formula-bg)] border border-[var(--border-subtle)] overflow-x-auto text-[var(--formula-ink)]">
               <MathView math={`P_{${taylorDegree}}(x) = ${taylorApprox.polyTex}`} block />
             </div>
-            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-snug">
+            <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
               <strong className="text-[var(--accent)]">What this means:</strong> Matching derivatives up to order{' '}
-              <span className="font-mono font-semibold">n = {taylorDegree}</span> at{' '}
-              <span className="font-mono font-semibold">a = {taylorCenter}</span> locks the orange polynomial onto the
-              blue curve near <span className="font-mono">a</span>; raising <span className="font-mono">n</span> widens the accurate zone.
+              <code className="mx-0.5 px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] font-mono font-semibold text-[var(--ink-primary)]">
+                n = {taylorDegree}
+              </code>{' '}
+              at{' '}
+              <code className="mx-0.5 px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] font-mono font-semibold text-[var(--ink-primary)]">
+                a = {taylorCenter}
+              </code>{' '}
+              locks the orange polynomial onto the blue curve near <code className="font-mono font-semibold">a</code>; raising{' '}
+              <code className="font-mono font-semibold">n</code> widens the accurate zone.
             </p>
           </div>
         )}
