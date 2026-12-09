@@ -49,7 +49,8 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 const SITE_URL = "https://calcmethods.vercel.app";
 const GOOGLE_VERIFICATION =
   process.env.GOOGLE_SITE_VERIFICATION ||
-  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+  "VUTBTMjqNWjospSQhLySbG-ynkcyP_oaxhyNNsQTesE";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
