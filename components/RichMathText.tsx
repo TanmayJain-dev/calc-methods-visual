@@ -8,45 +8,52 @@ interface RichMathTextProps {
   className?: string;
 }
 
-type Segment =
-  | { type: 'text'; value: string }
-  | { type: 'inline'; value: string }
-  | { type: 'block'; value: string };
+function renderTextWithPlaceholders(
+  raw: string,
+  mathTokens: { type: 'inline' | 'block'; value: string }[],
+  keyPrefix: string
+): React.ReactNode {
+  const placeholderRegex = /(\u0000MATH(\d+)\u0000)/g;
+  const nodes: React.ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
 
-/**
- * Splits prose into math blocks (`$$...$$`), inline math (`$...$`), and text.
- * Extracting math first guarantees markdown characters like `*` or `_` inside LaTeX are never mangled.
- */
-function parseMathSegments(input: string): Segment[] {
-  const segments: Segment[] = [];
-  const regex = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(input)) !== null) {
-    if (match.index > lastIndex) {
-      segments.push({ type: 'text', value: input.slice(lastIndex, match.index) });
+  while ((m = placeholderRegex.exec(raw)) !== null) {
+    if (m.index > last) {
+      nodes.push(<React.Fragment key={`${keyPrefix}-s-${k++}`}>{raw.slice(last, m.index)}</React.Fragment>);
     }
-    const token = match[0];
-    if (token.startsWith('$$') && token.endsWith('$$')) {
-      segments.push({ type: 'block', value: token.slice(2, -2).trim() });
-    } else {
-      segments.push({ type: 'inline', value: token.slice(1, -1).trim() });
+    const token = mathTokens[Number(m[2])];
+    if (token) {
+      if (token.type === 'block') {
+        nodes.push(
+          <span
+            key={`${keyPrefix}-m-${k++}`}
+            className="block my-2.5 px-3.5 py-2.5 rounded-md bg-[var(--formula-bg)] border border-[var(--border-subtle)] overflow-x-auto text-[var(--formula-ink)]"
+          >
+            <MathView math={token.value} block />
+          </span>
+        );
+      } else {
+        nodes.push(<MathView key={`${keyPrefix}-m-${k++}`} math={token.value} className="mx-0.5" />);
+      }
     }
-    lastIndex = match.index + token.length;
+    last = m.index + m[0].length;
   }
-
-  if (lastIndex < input.length) {
-    segments.push({ type: 'text', value: input.slice(lastIndex) });
+  if (last < raw.length) {
+    nodes.push(<React.Fragment key={`${keyPrefix}-s-${k++}`}>{raw.slice(last)}</React.Fragment>);
   }
-
-  return segments;
+  return nodes;
 }
 
 /**
- * Renders inline markdown (**bold**, *italic*, `code`) safely inside plain text segments.
+ * Renders inline markdown (**bold**, *italic*, `code`) safely even when bold spans wrap inline math.
  */
-function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[] {
+function renderInlineMarkdown(
+  text: string,
+  mathTokens: { type: 'inline' | 'block'; value: string }[],
+  keyPrefix: string
+): React.ReactNode[] {
   const tokens: React.ReactNode[] = [];
   const mdRegex = /(\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|`[^`\n]+?`)/g;
   let lastIdx = 0;
@@ -57,7 +64,7 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
     if (match.index > lastIdx) {
       tokens.push(
         <React.Fragment key={`${keyPrefix}-t-${partIdx++}`}>
-          {text.slice(lastIdx, match.index)}
+          {renderTextWithPlaceholders(text.slice(lastIdx, match.index), mathTokens, `${keyPrefix}-${partIdx}`)}
         </React.Fragment>
       );
     }
@@ -68,13 +75,13 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
           key={`${keyPrefix}-b-${partIdx++}`}
           className="font-semibold text-[var(--ink-primary)]"
         >
-          {token.slice(2, -2)}
+          {renderTextWithPlaceholders(token.slice(2, -2), mathTokens, `${keyPrefix}-b-${partIdx}`)}
         </strong>
       );
     } else if (token.startsWith('*') && token.endsWith('*')) {
       tokens.push(
         <em key={`${keyPrefix}-i-${partIdx++}`} className="italic">
-          {token.slice(1, -1)}
+          {renderTextWithPlaceholders(token.slice(1, -1), mathTokens, `${keyPrefix}-i-${partIdx}`)}
         </em>
       );
     } else if (token.startsWith('`') && token.endsWith('`')) {
@@ -83,7 +90,7 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
           key={`${keyPrefix}-c-${partIdx++}`}
           className="px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] border border-[var(--border-subtle)] font-mono text-[0.9em] text-[var(--ink-primary)]"
         >
-          {token.slice(1, -1)}
+          {renderTextWithPlaceholders(token.slice(1, -1), mathTokens, `${keyPrefix}-c-${partIdx}`)}
         </code>
       );
     }
@@ -92,7 +99,9 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
 
   if (lastIdx < text.length) {
     tokens.push(
-      <React.Fragment key={`${keyPrefix}-t-${partIdx++}`}>{text.slice(lastIdx)}</React.Fragment>
+      <React.Fragment key={`${keyPrefix}-t-${partIdx++}`}>
+        {renderTextWithPlaceholders(text.slice(lastIdx), mathTokens, `${keyPrefix}-end`)}
+      </React.Fragment>
     );
   }
 
@@ -100,27 +109,17 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
 }
 
 function renderLineWithMath(line: string, lineKey: string): React.ReactNode {
-  const segments = parseMathSegments(line);
-  return segments.map((seg, idx) => {
-    if (seg.type === 'text') {
-      return (
-        <React.Fragment key={`${lineKey}-${idx}`}>
-          {renderInlineMarkdown(seg.value, `${lineKey}-${idx}`)}
-        </React.Fragment>
-      );
+  const mathTokens: { type: 'inline' | 'block'; value: string }[] = [];
+  const masked = line.replace(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g, (full) => {
+    const idx = mathTokens.length;
+    if (full.startsWith('$$') && full.endsWith('$$')) {
+      mathTokens.push({ type: 'block', value: full.slice(2, -2).trim() });
+    } else {
+      mathTokens.push({ type: 'inline', value: full.slice(1, -1).trim() });
     }
-    if (seg.type === 'block') {
-      return (
-        <span
-          key={`${lineKey}-${idx}`}
-          className="block my-2.5 px-3.5 py-2.5 rounded-md bg-[var(--formula-bg)] border border-[var(--border-subtle)] overflow-x-auto text-[var(--formula-ink)]"
-        >
-          <MathView math={seg.value} block />
-        </span>
-      );
-    }
-    return <MathView key={`${lineKey}-${idx}`} math={seg.value} className="mx-0.5" />;
+    return `\u0000MATH${idx}\u0000`;
   });
+  return renderInlineMarkdown(masked, mathTokens, lineKey);
 }
 
 export function RichMathText({ text, className = '' }: RichMathTextProps) {
