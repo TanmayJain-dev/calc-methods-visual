@@ -7,6 +7,7 @@ import {
   AHEAD_COURSE_URL,
   type AheadCoupon,
   pickRandomAheadCoupon,
+  reportUniqueCouponCopy,
 } from '../lib/aheadCoupon';
 
 export function SiteFooter() {
@@ -40,6 +41,7 @@ export function SiteFooter() {
     if (!couponCode) {
       setCouponCode(active);
     }
+    reportUniqueCouponCopy(active, 'footer');
     try {
       await navigator.clipboard.writeText(active);
       setCopied(true);

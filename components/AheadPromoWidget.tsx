@@ -6,6 +6,7 @@ import {
   AHEAD_COURSE_URL,
   type AheadCoupon,
   pickRandomAheadCoupon,
+  reportUniqueCouponCopy,
 } from '../lib/aheadCoupon';
 
 /**
@@ -51,6 +52,7 @@ export function AheadPromoWidget() {
   };
 
   const handleCopyCoupon = async () => {
+    reportUniqueCouponCopy(couponCode, 'floating');
     try {
       await navigator.clipboard.writeText(couponCode);
       setCopied(true);
