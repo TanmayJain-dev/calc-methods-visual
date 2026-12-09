@@ -137,16 +137,22 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
   viewRef.current = view;
 
   const [hoverCoords, setHoverCoords] = useState<Point2D | null>(null);
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const dragStateRef = useRef<{
-    mode: 'none' | 'pan' | 'x0' | 'a' | 'b' | 'knot' | 'sd0';
+    mode: 'none' | 'pan' | 'pinch' | 'x0' | 'a' | 'b' | 'knot' | 'sd0';
     knotIdx?: number;
     startX: number;
     startY: number;
+    origDist?: number;
+    origMidX?: number;
+    origMidY?: number;
     origView: { xMin: number; xMax: number; yMin: number; yMax: number };
   }>({ mode: 'none', startX: 0, startY: 0, origView: getDefaultViewport(topic) });
 
   // Reset defaults cleanly on topic switch
   useEffect(() => {
+    activePointersRef.current.clear();
+    dragStateRef.current.mode = 'none';
     setIsPlaying(false);
     setHoveredRow(null);
     setRaceMode(false);
@@ -205,7 +211,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     return () => clearInterval(timer);
   }, [isPlaying]);
 
-  // Native non-passive wheel listener to prevent page scrolling while zooming on canvas
+  // Native non-passive wheel & touch listeners so zooming/pinching stays locked to canvas
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -224,11 +230,13 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
       const worldX = curr.xMin + (px / rect.width) * (curr.xMax - curr.xMin);
       const worldY = curr.yMax - (py / rect.height) * (curr.yMax - curr.yMin);
 
-      const factor = e.deltaY > 0 ? 1.12 : 0.89;
-      const nextSpanX = (curr.xMax - curr.xMin) * factor;
-      const nextSpanY = (curr.yMax - curr.yMin) * factor;
-
-      if (nextSpanX < 0.05 || nextSpanX > 500 || nextSpanY < 0.05 || nextSpanY > 1000) return;
+      // Proportional zoom handles both mouse wheel ticks and smooth trackpad pinch
+      const rawFactor = Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018));
+      const origSpanX = curr.xMax - curr.xMin;
+      const origSpanY = curr.yMax - curr.yMin;
+      const minScale = Math.max(0.05 / origSpanX, 0.05 / origSpanY);
+      const maxScale = Math.min(500 / origSpanX, 1000 / origSpanY);
+      const factor = Math.min(maxScale, Math.max(minScale, rawFactor));
 
       setView({
         xMin: worldX + (curr.xMin - worldX) * factor,
@@ -238,9 +246,23 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
       });
     };
 
+    // Guard iOS Safari / Android Chrome against hijacking multi-touch pinch or canvas drag
+    const handleNativeTouchMove = (e: TouchEvent) => {
+      e.preventDefault();
+    };
+    const handleNativeGesture = (e: Event) => {
+      e.preventDefault();
+    };
+
     canvas.addEventListener('wheel', handleNativeWheel, { passive: false });
+    canvas.addEventListener('touchmove', handleNativeTouchMove, { passive: false });
+    canvas.addEventListener('gesturestart', handleNativeGesture, { passive: false } as AddEventListenerOptions);
+    canvas.addEventListener('gesturechange', handleNativeGesture, { passive: false } as AddEventListenerOptions);
     return () => {
       canvas.removeEventListener('wheel', handleNativeWheel);
+      canvas.removeEventListener('touchmove', handleNativeTouchMove);
+      canvas.removeEventListener('gesturestart', handleNativeGesture);
+      canvas.removeEventListener('gesturechange', handleNativeGesture);
     };
   }, []);
 
@@ -373,6 +395,24 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     setView({ xMin: -2.2, xMax: 4.2, yMin: -6, yMax: 8 });
   };
 
+  const startPinchFromActive = () => {
+    const pts = Array.from(activePointersRef.current.values());
+    if (pts.length < 2) return;
+    const [p1, p2] = pts;
+    const dist = Math.max(12, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    const midX = (p1.x + p2.x) / 2;
+    const midY = (p1.y + p2.y) / 2;
+    dragStateRef.current = {
+      mode: 'pinch',
+      startX: midX,
+      startY: midY,
+      origDist: dist,
+      origMidX: midX,
+      origMidY: midY,
+      origView: { ...viewRef.current },
+    };
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -382,12 +422,27 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     const w = rect.width;
     const h = rect.height;
 
+    activePointersRef.current.set(e.pointerId, { x: px, y: py });
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore pointer capture failures on synthetic/unsupported events
+    }
+
+    // Two or more fingers -> switch immediately into smooth pinch-zoom + midpoint pan
+    if (activePointersRef.current.size >= 2) {
+      startPinchFromActive();
+      return;
+    }
+
+    const hitRadius = e.pointerType === 'mouse' ? 16 : 30;
+    const currView = viewRef.current;
+
     if (topic.visualizerType === 'plot-interp') {
       for (let i = 0; i < knots.length; i++) {
         const s = toScreen(knots[i].x, knots[i].y, w, h);
-        if (Math.hypot(px - s.px, py - s.py) < 15) {
-          dragStateRef.current = { mode: 'knot', knotIdx: i, startX: px, startY: py, origView: { ...view } };
-          canvas.setPointerCapture(e.pointerId);
+        if (Math.hypot(px - s.px, py - s.py) < hitRadius) {
+          dragStateRef.current = { mode: 'knot', knotIdx: i, startX: px, startY: py, origView: { ...currView } };
           return;
         }
       }
@@ -395,18 +450,16 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
 
     if (topic.visualizerType === 'optimization' && optMode === 'steepest') {
       const s = toScreen(sdStart.x, sdStart.y, w, h);
-      if (Math.hypot(px - s.px, py - s.py) < 16) {
-        dragStateRef.current = { mode: 'sd0', startX: px, startY: py, origView: { ...view } };
-        canvas.setPointerCapture(e.pointerId);
+      if (Math.hypot(px - s.px, py - s.py) < hitRadius) {
+        dragStateRef.current = { mode: 'sd0', startX: px, startY: py, origView: { ...currView } };
         return;
       }
     }
 
     if (topic.id === 'newton-raphson' || topic.id === 'secant') {
       const s = toScreen(seedX0, 0, w, h);
-      if (Math.hypot(px - s.px, py - s.py) < 16) {
-        dragStateRef.current = { mode: 'x0', startX: px, startY: py, origView: { ...view } };
-        canvas.setPointerCapture(e.pointerId);
+      if (Math.hypot(px - s.px, py - s.py) < hitRadius) {
+        dragStateRef.current = { mode: 'x0', startX: px, startY: py, origView: { ...currView } };
         return;
       }
     }
@@ -414,36 +467,82 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     if (topic.id === 'bisection' || topic.visualizerType === 'plot-quadrature') {
       const sa = toScreen(paramA, 0, w, h);
       const sb = toScreen(paramB, 0, w, h);
-      if (Math.hypot(px - sa.px, py - sa.py) < 15) {
-        dragStateRef.current = { mode: 'a', startX: px, startY: py, origView: { ...view } };
-        canvas.setPointerCapture(e.pointerId);
+      if (Math.hypot(px - sa.px, py - sa.py) < hitRadius) {
+        dragStateRef.current = { mode: 'a', startX: px, startY: py, origView: { ...currView } };
         return;
       }
-      if (Math.hypot(px - sb.px, py - sb.py) < 15) {
-        dragStateRef.current = { mode: 'b', startX: px, startY: py, origView: { ...view } };
-        canvas.setPointerCapture(e.pointerId);
+      if (Math.hypot(px - sb.px, py - sb.py) < hitRadius) {
+        dragStateRef.current = { mode: 'b', startX: px, startY: py, origView: { ...currView } };
         return;
       }
     }
 
-    dragStateRef.current = { mode: 'pan', startX: px, startY: py, origView: { ...view } };
-    canvas.setPointerCapture(e.pointerId);
+    dragStateRef.current = { mode: 'pan', startX: px, startY: py, origView: { ...currView } };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
     const w = rect.width;
     const h = rect.height;
 
-    const world = toWorld(px, py, w, h);
-    setHoverCoords(world);
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: px, y: py });
+    }
+
+    if (e.pointerType === 'mouse') {
+      const world = toWorld(px, py, w, h);
+      setHoverCoords(world);
+    }
+
+    // Two-finger pinch zoom + simultaneous midpoint pan
+    if (activePointersRef.current.size >= 2) {
+      if (dragStateRef.current.mode !== 'pinch') {
+        startPinchFromActive();
+        return;
+      }
+      const ds = dragStateRef.current;
+      const pts = Array.from(activePointersRef.current.values());
+      const [p1, p2] = pts;
+      const currDist = Math.max(12, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const currMidX = (p1.x + p2.x) / 2;
+      const currMidY = (p1.y + p2.y) / 2;
+
+      const origSpanX = ds.origView.xMax - ds.origView.xMin;
+      const origSpanY = ds.origView.yMax - ds.origView.yMin;
+      const rawScale = (ds.origDist || currDist) / currDist;
+      const minScale = Math.max(0.05 / origSpanX, 0.05 / origSpanY);
+      const maxScale = Math.min(500 / origSpanX, 1000 / origSpanY);
+      const scale = Math.min(maxScale, Math.max(minScale, rawScale));
+
+      const nextSpanX = origSpanX * scale;
+      const nextSpanY = origSpanY * scale;
+      const origMidX = ds.origMidX ?? currMidX;
+      const origMidY = ds.origMidY ?? currMidY;
+
+      const anchorWorldX = ds.origView.xMin + (origMidX / w) * origSpanX;
+      const anchorWorldY = ds.origView.yMax - (origMidY / h) * origSpanY;
+      const nextXMin = anchorWorldX - (currMidX / w) * nextSpanX;
+      const nextYMax = anchorWorldY + (currMidY / h) * nextSpanY;
+
+      setView({
+        xMin: nextXMin,
+        xMax: nextXMin + nextSpanX,
+        yMin: nextYMax - nextSpanY,
+        yMax: nextYMax,
+      });
+      return;
+    }
 
     const ds = dragStateRef.current;
-    if (ds.mode === 'none') return;
+    if (ds.mode === 'none' || ds.mode === 'pinch') return;
+
+    const world = toWorld(px, py, w, h);
 
     if (ds.mode === 'pan') {
       const dxWorld = ((px - ds.startX) / w) * (ds.origView.xMax - ds.origView.xMin);
@@ -476,8 +575,33 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
     }
   };
 
-  const handlePointerUp = () => {
-    dragStateRef.current.mode = 'none';
+  const handlePointerUpOrCancel = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (e) {
+      activePointersRef.current.delete(e.pointerId);
+      if (canvas) {
+        try {
+          canvas.releasePointerCapture(e.pointerId);
+        } catch {
+          // Ignore if already released
+        }
+      }
+    } else {
+      activePointersRef.current.clear();
+    }
+
+    // Seamless handoff if one finger lifts at the end of a 2-finger pinch
+    if (activePointersRef.current.size === 1) {
+      const remaining = Array.from(activePointersRef.current.values())[0];
+      dragStateRef.current = {
+        mode: 'pan',
+        startX: remaining.x,
+        startY: remaining.y,
+        origView: { ...viewRef.current },
+      };
+    } else if (activePointersRef.current.size === 0) {
+      dragStateRef.current.mode = 'none';
+    }
   };
 
   const zoomBy = (factor: number) => {
@@ -1529,40 +1653,45 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
       {/* Interactive Plot Canvas */}
       <div className="p-4 sm:p-5 bg-[var(--bg-workspace)] space-y-4">
         <div className="rounded-md overflow-hidden border border-[var(--plot-border)] bg-[var(--plot-bg)]">
-          <div className="px-4 py-2 bg-[var(--plot-header)] border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+          <div className="px-3 sm:px-4 py-2 bg-[var(--plot-header)] border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
             <span className="text-slate-300">
               Domain [{view.xMin.toFixed(1)}, {view.xMax.toFixed(1)}] &middot;{' '}
-              {hoverCoords
-                ? `Cursor (${hoverCoords.x.toFixed(2)}, ${hoverCoords.y.toFixed(2)})`
-                : 'Scroll to zoom · Drag to pan'}
+              {hoverCoords ? (
+                `Cursor (${hoverCoords.x.toFixed(2)}, ${hoverCoords.y.toFixed(2)})`
+              ) : (
+                <>
+                  <span className="sm:hidden">Pinch to zoom · Drag to pan</span>
+                  <span className="hidden sm:inline">Scroll to zoom · Drag to pan</span>
+                </>
+              )}
             </span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => zoomBy(0.8)}
-                className="p-1 rounded hover:bg-slate-800 text-slate-300"
+                className="w-8 h-8 sm:w-7 sm:h-7 flex items-center justify-center rounded-md bg-slate-800/70 sm:bg-transparent hover:bg-slate-800 text-slate-200 active:scale-95 transition-transform"
                 title="Zoom In"
                 aria-label="Zoom In"
               >
-                <ZoomIn className="w-3.5 h-3.5" />
+                <ZoomIn className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => zoomBy(1.25)}
-                className="p-1 rounded hover:bg-slate-800 text-slate-300"
+                className="w-8 h-8 sm:w-7 sm:h-7 flex items-center justify-center rounded-md bg-slate-800/70 sm:bg-transparent hover:bg-slate-800 text-slate-200 active:scale-95 transition-transform"
                 title="Zoom Out"
                 aria-label="Zoom Out"
               >
-                <ZoomOut className="w-3.5 h-3.5" />
+                <ZoomOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={() => setView(getDefaultViewport(topic))}
-                className="p-1 rounded hover:bg-slate-800 text-slate-300"
+                className="w-8 h-8 sm:w-7 sm:h-7 flex items-center justify-center rounded-md bg-slate-800/70 sm:bg-transparent hover:bg-slate-800 text-slate-200 active:scale-95 transition-transform"
                 title="Reset Viewport"
                 aria-label="Reset Viewport"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
               </button>
             </div>
           </div>
@@ -1571,12 +1700,16 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
             ref={canvasRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={() => {
-              handlePointerUp();
-              setHoverCoords(null);
+            onPointerUp={handlePointerUpOrCancel}
+            onPointerCancel={handlePointerUpOrCancel}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse') {
+                handlePointerUpOrCancel(e);
+                setHoverCoords(null);
+              }
             }}
-            className="w-full h-[300px] sm:h-[360px] block cursor-crosshair touch-none"
+            style={{ touchAction: 'none' }}
+            className="w-full h-[300px] sm:h-[360px] block cursor-crosshair touch-none select-none"
           />
         </div>
 

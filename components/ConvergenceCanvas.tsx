@@ -470,7 +470,11 @@ export function ConvergenceCanvas({ mode, onTelemetryChange }: ConvergenceCanvas
       }}
       onPointerUp={(e) => {
         isDraggingRef.current = false;
-        e.currentTarget.releasePointerCapture(e.pointerId);
+        try {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch {
+          // Ignore if already released
+        }
       }}
       onPointerCancel={() => {
         isDraggingRef.current = false;

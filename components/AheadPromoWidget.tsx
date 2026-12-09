@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Check, Copy, ExternalLink, Sparkles, X } from 'lucide-react';
 import {
   AHEAD_COURSE_URL,
@@ -12,33 +12,12 @@ import {
 /**
  * Unobtrusive hanging medallion below the top bar promoting the Computational Methods
  * course on AheadOfficial with a fresh 50/50 coupon roll on each click.
+ * Always remains visible on desktop and mobile.
  */
 export function AheadPromoWidget() {
   const [couponCode, setCouponCode] = useState<AheadCoupon>('AHDGARV');
   const [popoverOpen, setPopoverOpen] = useState(false);
-  const [balloonDismissed, setBalloonDismissed] = useState(false);
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    try {
-      if (window.sessionStorage.getItem('ahead-balloon-hidden') === '1') {
-        setBalloonDismissed(true);
-      }
-    } catch {
-      // Ignore storage access failures
-    }
-  }, []);
-
-  const handleDismissBalloon = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setBalloonDismissed(true);
-    setPopoverOpen(false);
-    try {
-      window.sessionStorage.setItem('ahead-balloon-hidden', '1');
-    } catch {
-      // Ignore
-    }
-  };
 
   const handleTogglePopover = () => {
     setPopoverOpen((prev) => {
@@ -63,8 +42,6 @@ export function AheadPromoWidget() {
     }
   };
 
-  if (balloonDismissed) return null;
-
   return (
     <>
       {/* Gentle Hanging Balloon / Lantern Medallion */}
@@ -74,7 +51,7 @@ export function AheadPromoWidget() {
       >
         <div className="w-[1.5px] h-6 md:h-9 bg-gradient-to-b from-[#0B2E96] via-[#26C6F9] to-[#0B2E96] opacity-75" />
 
-        <div className="relative pointer-events-auto group">
+        <div className="relative pointer-events-auto">
           <button
             type="button"
             onClick={handleTogglePopover}
@@ -89,16 +66,6 @@ export function AheadPromoWidget() {
             <span className="absolute -bottom-1.5 px-1.5 py-[1px] rounded-full bg-[#26C6F9] text-[#061233] font-mono text-[8.5px] md:text-[9px] font-extrabold tracking-tight shadow">
               OFFER
             </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDismissBalloon}
-            aria-label="Hide floating Ahead badge"
-            title="Hide floating badge"
-            className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-[#0F172A] border border-white/25 text-white/80 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
-          >
-            <X className="w-2.5 h-2.5" />
           </button>
         </div>
       </div>
