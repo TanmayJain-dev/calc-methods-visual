@@ -1,3 +1,5 @@
+import { sendGAEvent } from '@next/third-parties/google';
+
 export const AHEAD_COURSE_URL =
   'https://aheadofficial.in/course/y2-computational-methods';
 export const AHEAD_COUPONS = ['AHDGARV', 'AHDPRACHI'] as const;
@@ -23,6 +25,12 @@ export function reportUniqueCouponCopy(
   source: CouponCopySource
 ): void {
   if (typeof window === 'undefined') return;
+  if (Array.isArray(window.dataLayer)) {
+    sendGAEvent('event', 'coupon_copy', {
+      coupon_code: code,
+      placement: source,
+    });
+  }
   try {
     if (window.localStorage.getItem(COPIED_STORAGE_KEY) === '1') {
       return;

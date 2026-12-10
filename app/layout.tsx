@@ -8,6 +8,7 @@ import {
   Plus_Jakarta_Sans,
 } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 
@@ -47,6 +48,8 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 const SITE_URL = "https://calcmethods.vercel.app";
+const GA_MEASUREMENT_ID =
+  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || process.env.GA_MEASUREMENT_ID;
 
 export const viewport: Viewport = {
   width: 1280,
@@ -197,6 +200,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col bg-[var(--bg-workspace)] text-[var(--ink-primary)]">
         {children}
         <Analytics />
+        {GA_MEASUREMENT_ID ? <GoogleAnalytics gaId={GA_MEASUREMENT_ID} /> : null}
       </body>
     </html>
   );
