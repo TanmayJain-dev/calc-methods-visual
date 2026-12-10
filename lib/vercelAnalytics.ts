@@ -126,18 +126,15 @@ export async function getVercelTrafficStats(): Promise<VercelTrafficStats> {
   const now = new Date();
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
   const since30 = thirtyDaysAgo.toISOString();
   const since7 = sevenDaysAgo.toISOString();
-  const until = now.toISOString();
+  const until = tomorrow.toISOString();
 
   try {
     const [allTotalsRes, sevenTotalsRes, routesRes, devicesRes, refRes, dailyRes] =
       await Promise.all([
-        fetchVercelAnalyticsJson(
-          '/v1/query/web-analytics/visits/count',
-          { since: since30, until },
-          token
-        ),
+        fetchVercelAnalyticsJson('/v1/query/web-analytics/visits/count', {}, token),
         fetchVercelAnalyticsJson(
           '/v1/query/web-analytics/visits/count',
           { since: since7, until },
