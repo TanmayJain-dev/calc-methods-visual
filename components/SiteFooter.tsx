@@ -10,7 +10,7 @@ import {
   reportUniqueCouponCopy,
 } from '../lib/aheadCoupon';
 
-export function SiteFooter() {
+export function SiteFooter({ className = 'mt-10' }: { className?: string }) {
   const [couponCode, setCouponCode] = useState<AheadCoupon | null>(null);
   const [copied, setCopied] = useState(false);
   const aheadCardRef = useRef<HTMLDivElement>(null);
@@ -53,7 +53,7 @@ export function SiteFooter() {
   };
 
   return (
-    <footer className="mt-10 border-t-2 border-[var(--accent)] bg-[#14120F] text-[#F5EFE4] px-4 sm:px-6 lg:px-8 py-7">
+    <footer className={`${className} border-t-2 border-[var(--accent)] bg-[#14120F] text-[#F5EFE4] px-4 sm:px-6 lg:px-8 py-7`}>
       <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         {/* Left: CalcMethods Brand */}
         <div className="space-y-1.5">
