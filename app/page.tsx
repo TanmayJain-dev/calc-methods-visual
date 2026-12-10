@@ -125,9 +125,9 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* Single-Screen Hero (No Multi-Screen Scroll Needed) */}
-      <main className="flex-1 flex items-center">
-        <div className="max-w-[1360px] w-full mx-auto px-6 lg:px-10 py-8 lg:py-10">
+      {/* Single-Screen Hero (Top-aligned so mobile 1280px mode shows hero immediately) */}
+      <main className="flex-1 flex items-start">
+        <div className="max-w-[1360px] w-full mx-auto px-6 lg:px-10 py-10 lg:py-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left: Instant Clarity + Dominant CTA */}
             <div className="lg:col-span-6 space-y-6">
