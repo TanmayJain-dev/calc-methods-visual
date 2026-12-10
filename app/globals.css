@@ -163,6 +163,26 @@ body {
   }
 }
 
+@keyframes studioGlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes transitionBarSweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
 @media (max-width: 640px) {
   .katex-display {
     font-size: 0.88em;

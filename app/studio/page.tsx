@@ -132,7 +132,7 @@ function StudioWorkspace() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col font-jakarta bg-[var(--bg-workspace)] text-[var(--ink-primary)] transition-colors duration-200">
+    <div className="min-h-screen flex flex-col font-jakarta bg-[var(--bg-workspace)] text-[var(--ink-primary)] transition-colors duration-200 motion-safe:animate-[studioGlideIn_0.38s_cubic-bezier(0.22,1,0.36,1)]">
       <KatexLoader />
 
       {/* Top Navigation Bar */}

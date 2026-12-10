@@ -2,7 +2,16 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Moon, Sun } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowRight,
+  BookOpen,
+  ClipboardCheck,
+  FileText,
+  LineChart,
+  Moon,
+  Sun,
+} from 'lucide-react';
 import {
   ConvergenceCanvas,
   type CanvasTelemetry,
@@ -22,10 +31,35 @@ const DEFAULT_TELEMETRY: CanvasTelemetry = {
   hint: 'Drag across curve to move x₀',
 };
 
+const FEATURES = [
+  {
+    icon: LineChart,
+    title: 'Interactive Graphs',
+    detail: 'Drag guesses & watch curves converge',
+  },
+  {
+    icon: BookOpen,
+    title: 'Exam Step Tables',
+    detail: 'Exact definitions & clear working',
+  },
+  {
+    icon: FileText,
+    title: 'Solved IPU PYQs',
+    detail: 'Past question papers with answer keys',
+  },
+  {
+    icon: ClipboardCheck,
+    title: 'Notes & Mock Tests',
+    detail: 'Approved sheets & timed practice',
+  },
+];
+
 export default function LandingPage() {
+  const router = useRouter();
   const [theme, setTheme] = useState<ThemeMode>('light');
   const [heroMode, setHeroMode] = useState<HeroDemoMode>('newton');
   const [telemetry, setTelemetry] = useState<CanvasTelemetry>(DEFAULT_TELEMETRY);
+  const [enteringHref, setEnteringHref] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -39,7 +73,9 @@ export default function LandingPage() {
     } catch {
       document.documentElement.setAttribute('data-theme', 'light');
     }
-  }, []);
+
+    router.prefetch('/studio');
+  }, [router]);
 
   const handleThemeChange = (nextTheme: ThemeMode) => {
     setTheme(nextTheme);
@@ -49,6 +85,25 @@ export default function LandingPage() {
     } catch {
       // Ignore storage errors
     }
+  };
+
+  const handleEnterApp = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    if (enteringHref) return;
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      router.push(href);
+      return;
+    }
+
+    setEnteringHref(href);
+    setTimeout(() => {
+      router.push(href);
+    }, 340);
   };
 
   return (
@@ -85,7 +140,8 @@ export default function LandingPage() {
 
             <Link
               href="/studio"
-              className="font-grotesk text-sm font-semibold px-4 py-2 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+              onClick={(e) => handleEnterApp(e, '/studio')}
+              className="font-grotesk text-sm font-semibold px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] shadow-xs transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <span>Open App</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -95,10 +151,14 @@ export default function LandingPage() {
       </header>
 
       {/* Clean Single-Screen Hero */}
-      <main className="flex-1 flex items-start">
+      <main
+        className={`flex-1 flex items-start transition-[opacity,transform] duration-300 ease-out ${
+          enteringHref ? 'opacity-0 scale-[0.985]' : 'opacity-100 scale-100'
+        }`}
+      >
         <div className="max-w-[1360px] w-full mx-auto px-6 lg:px-10 py-10 lg:py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-            {/* Left: Simple Copy + Unmissable Blended Primary Button */}
+            {/* Left: Headline + 4 Feature Bullets + Unmissable CTA */}
             <div className="lg:col-span-6 space-y-6">
               <p className="font-mono text-xs text-[var(--accent)] font-semibold uppercase tracking-wider">
                 Computational Methods &middot; IPU Exam Prep
@@ -109,37 +169,69 @@ export default function LandingPage() {
                 <em className="italic text-[var(--accent)]">come alive.</em>
               </h1>
 
-              <p className="font-grotesk text-lg leading-relaxed text-[var(--ink-secondary)] max-w-[42ch]">
-                Interactive graphs, step-by-step exam solutions, and solved IPU papers &mdash; built
-                to make everything click visually.
-              </p>
+              {/* 4 Bulleted Features (Zero Numbers) */}
+              <ul className="grid grid-cols-2 gap-x-6 gap-y-4 pt-1">
+                {FEATURES.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.title} className="flex items-start gap-2.5">
+                      <Icon className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+                      <div className="leading-snug">
+                        <div className="font-grotesk text-sm font-bold text-[var(--ink-primary)]">
+                          {item.title}
+                        </div>
+                        <div className="text-xs text-[var(--ink-muted)] mt-0.5">
+                          {item.detail}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
 
-              {/* Larger, Cohesive Blended CTA Button */}
-              <div className="space-y-4 pt-2">
+              {/* Larger Blended Primary CTA */}
+              <div className="space-y-3.5 pt-2">
                 <Link
                   href="/studio"
-                  className="group w-full sm:w-auto font-grotesk text-lg sm:text-xl font-bold pl-8 pr-5 py-4.5 rounded-2xl bg-gradient-to-r from-[#C2410C] via-[#D94E14] to-[#EA580C] dark:from-[#F97316] dark:via-[#FB923C] dark:to-[#F97316] text-white dark:text-[#0E0D0B] shadow-[0_16px_38px_rgba(194,65,12,0.32)] hover:shadow-[0_20px_46px_rgba(194,65,12,0.44)] ring-1 ring-white/20 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-between sm:justify-center gap-5 transition-all"
+                  onClick={(e) => handleEnterApp(e, '/studio')}
+                  className="group w-full sm:w-auto font-grotesk text-lg sm:text-xl font-bold pl-9 pr-5 py-5 rounded-2xl bg-gradient-to-r from-[#C2410C] via-[#D94E14] to-[#EA580C] dark:from-[#F97316] dark:via-[#FB923C] dark:to-[#F97316] text-white dark:text-[#0E0D0B] shadow-[0_16px_38px_rgba(194,65,12,0.34)] hover:shadow-[0_20px_48px_rgba(194,65,12,0.46)] ring-1 ring-white/25 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-between sm:justify-center gap-6 transition-all"
                 >
                   <span>Try It Hands-On</span>
-                  <span className="w-9 h-9 rounded-xl bg-black/15 dark:bg-black/15 flex items-center justify-center group-hover:translate-x-1 transition-transform shrink-0">
+                  <span className="w-10 h-10 rounded-xl bg-black/15 flex items-center justify-center group-hover:translate-x-1 transition-transform shrink-0">
                     <ArrowRight className="w-5 h-5" />
                   </span>
                 </Link>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[var(--ink-muted)]">
-                  <Link href="/studio" className="hover:text-[var(--accent)] transition-colors">
+                  <Link
+                    href="/studio"
+                    onClick={(e) => handleEnterApp(e, '/studio')}
+                    className="hover:text-[var(--accent)] transition-colors"
+                  >
                     Interactive Graphs
                   </Link>
                   <span aria-hidden="true">&middot;</span>
-                  <Link href="/studio?tab=pyqs" className="hover:text-[var(--accent)] transition-colors">
+                  <Link
+                    href="/studio?tab=pyqs"
+                    onClick={(e) => handleEnterApp(e, '/studio?tab=pyqs')}
+                    className="hover:text-[var(--accent)] transition-colors"
+                  >
                     Solved PYQs
                   </Link>
                   <span aria-hidden="true">&middot;</span>
-                  <Link href="/studio?tab=notes" className="hover:text-[var(--accent)] transition-colors">
+                  <Link
+                    href="/studio?tab=notes"
+                    onClick={(e) => handleEnterApp(e, '/studio?tab=notes')}
+                    className="hover:text-[var(--accent)] transition-colors"
+                  >
                     Notes
                   </Link>
                   <span aria-hidden="true">&middot;</span>
-                  <Link href="/studio?tab=mock" className="hover:text-[var(--accent)] transition-colors">
+                  <Link
+                    href="/studio?tab=mock"
+                    onClick={(e) => handleEnterApp(e, '/studio?tab=mock')}
+                    className="hover:text-[var(--accent)] transition-colors"
+                  >
                     Mock Exams
                   </Link>
                 </div>
@@ -180,6 +272,7 @@ export default function LandingPage() {
 
                   <Link
                     href="/studio"
+                    onClick={(e) => handleEnterApp(e, '/studio')}
                     className="text-[11px] font-mono text-[#FB923C] hover:underline inline-flex items-center gap-1"
                   >
                     <span>Explore full graph</span>
@@ -211,6 +304,28 @@ export default function LandingPage() {
       </main>
 
       <SiteFooter className="mt-0" />
+
+      {/* Smooth Transition Veil into Interactive Studio */}
+      {enteringHref && (
+        <div
+          className="fixed inset-0 z-50 bg-[var(--bg-workspace)]/95 backdrop-blur-md flex flex-col items-center justify-center gap-4 transition-opacity duration-200"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex items-center gap-3">
+            <CalcMethodsLogo size="md" />
+            <span className="font-grotesk text-xl font-bold text-[var(--ink-primary)]">
+              CalcMethods
+            </span>
+          </div>
+          <div className="w-44 h-1 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+            <div className="w-1/2 h-full rounded-full bg-[var(--accent)] animate-[transitionBarSweep_0.65s_ease-in-out_infinite]" />
+          </div>
+          <p className="text-xs font-mono text-[var(--ink-muted)]">
+            Opening interactive study workspace&hellip;
+          </p>
+        </div>
+      )}
     </div>
   );
 }

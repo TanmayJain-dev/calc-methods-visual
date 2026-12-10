@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import { CouponStatsView } from '../../components/CouponStatsView';
 import { getAllCouponCopyEvents } from '../../lib/couponAnalytics';
+import { getVercelTrafficStats } from '../../lib/vercelAnalytics';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Coupon Analytics',
+  title: 'Analytics & Coupons',
   robots: {
     index: false,
     follow: false,
@@ -13,7 +14,16 @@ export const metadata: Metadata = {
 };
 
 export default async function CouponStatsPage() {
-  const { configured, events } = await getAllCouponCopyEvents();
+  const [{ configured: blobConfigured, events }, traffic] = await Promise.all([
+    getAllCouponCopyEvents(),
+    getVercelTrafficStats(),
+  ]);
 
-  return <CouponStatsView configured={configured} events={events} />;
+  return (
+    <CouponStatsView
+      blobConfigured={blobConfigured}
+      events={events}
+      traffic={traffic}
+    />
+  );
 }
