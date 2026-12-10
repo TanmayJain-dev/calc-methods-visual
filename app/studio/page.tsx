@@ -2,8 +2,9 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { TOPICS, UNIT_LABELS } from '../../lib/methodsData';
+import { notifyRouteReady, startRouteMorph } from '../../lib/viewTransition';
 import { TOPIC_GUIDES } from '../../lib/topicGuides';
 import { TOPIC_BREAKDOWNS } from '../../lib/topicBreakdowns';
 import { InteractiveVisualizer } from '../../components/InteractiveVisualizer';
@@ -44,6 +45,7 @@ import {
 type StudioTab = 'methods' | 'pyqs' | 'notes' | 'mock';
 
 function StudioWorkspace() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [activeTopicId, setActiveTopicId] = useState<string>(TOPICS[0].id);
   const [activeTab, setActiveTab] = useState<StudioTab>('methods');
@@ -73,6 +75,8 @@ function StudioWorkspace() {
     ) {
       setActiveTab(tabQuery);
     }
+
+    notifyRouteReady();
   }, [searchParams]);
 
   useEffect(() => {
@@ -132,7 +136,7 @@ function StudioWorkspace() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col font-jakarta bg-[var(--bg-workspace)] text-[var(--ink-primary)] transition-colors duration-200 motion-safe:animate-[studioGlideIn_0.38s_cubic-bezier(0.22,1,0.36,1)]">
+    <div className="min-h-screen flex flex-col font-jakarta bg-[var(--bg-workspace)] text-[var(--ink-primary)] transition-colors duration-200">
       <KatexLoader />
 
       {/* Top Navigation Bar */}
@@ -172,6 +176,12 @@ function StudioWorkspace() {
 
             <Link
               href="/"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                startRouteMorph(router, '/');
+              }}
+              style={{ viewTransitionName: 'cm-brand' }}
               className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition-opacity"
               title="Back to CalcMethods Home"
             >
@@ -279,6 +289,7 @@ function StudioWorkspace() {
               onClick={toggleTheme}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+              style={{ viewTransitionName: 'cm-theme-btn' }}
               className="p-2 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:border-[var(--accent)] transition-colors"
             >
               {theme === 'light' ? (

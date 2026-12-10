@@ -163,71 +163,42 @@ body {
   }
 }
 
-@keyframes studioGlideIn {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0) scale(0.985);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-@keyframes morphCurveDraw {
-  0% {
-    stroke-dashoffset: 1600;
-    opacity: 0.35;
-  }
-  55% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  100% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-}
-
-@keyframes morphGridExpand {
-  0% {
-    opacity: 0;
-    transform: scale(0.86);
-  }
-  35% {
+@keyframes vtOldMorphOut {
+  from {
     opacity: 1;
     transform: scale(1);
+    filter: blur(0px);
   }
-  100% {
-    opacity: 1;
-    transform: scale(1.04);
-  }
-}
-
-@keyframes morphCircleWipe {
-  0% {
-    clip-path: circle(0% at var(--morph-x, 72%) var(--morph-y, 48%));
-  }
-  42% {
-    clip-path: circle(145% at var(--morph-x, 72%) var(--morph-y, 48%));
-  }
-  100% {
-    clip-path: circle(145% at var(--morph-x, 72%) var(--morph-y, 48%));
-  }
-}
-
-@keyframes morphRevealTarget {
-  0% {
-    clip-path: circle(0% at 50% 50%);
+  to {
     opacity: 0;
+    transform: scale(0.95);
+    filter: blur(4px);
   }
-  50% {
+}
+
+@keyframes vtNewMorphIn {
+  from {
+    opacity: 0;
+    transform: scale(1.035) translate3d(0, 12px, 0);
+  }
+  to {
     opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
   }
-  100% {
-    clip-path: circle(140% at 50% 50%);
-    opacity: 1;
-  }
+}
+
+::view-transition-old(root) {
+  animation: vtOldMorphOut 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+::view-transition-new(root) {
+  animation: vtNewMorphIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+::view-transition-group(cm-brand),
+::view-transition-group(cm-theme-btn) {
+  animation-duration: 0.48s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (max-width: 640px) {

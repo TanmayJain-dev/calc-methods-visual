@@ -19,6 +19,7 @@ import {
 } from '../components/ConvergenceCanvas';
 import { SiteFooter } from '../components/SiteFooter';
 import { CalcMethodsLogo } from '../components/CalcMethodsLogo';
+import { notifyRouteReady, startRouteMorph } from '../lib/viewTransition';
 
 type ThemeMode = 'light' | 'dark';
 
@@ -59,12 +60,6 @@ export default function LandingPage() {
   const [theme, setTheme] = useState<ThemeMode>('light');
   const [heroMode, setHeroMode] = useState<HeroDemoMode>('newton');
   const [telemetry, setTelemetry] = useState<CanvasTelemetry>(DEFAULT_TELEMETRY);
-  const [enteringHref, setEnteringHref] = useState<string | null>(null);
-  const [morphOrigin, setMorphOrigin] = useState<{ x: string; y: string }>({
-    x: '72%',
-    y: '48%',
-  });
-  const previewCardRef = React.useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -80,6 +75,7 @@ export default function LandingPage() {
     }
 
     router.prefetch('/studio');
+    notifyRouteReady();
   }, [router]);
 
   const handleThemeChange = (nextTheme: ThemeMode) => {
@@ -95,27 +91,7 @@ export default function LandingPage() {
   const handleEnterApp = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
-    if (enteringHref) return;
-
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) {
-      router.push(href);
-      return;
-    }
-
-    const rect = previewCardRef.current?.getBoundingClientRect();
-    if (rect && window.innerWidth > 0 && window.innerHeight > 0) {
-      const cx = `${(((rect.left + rect.width * 0.5) / window.innerWidth) * 100).toFixed(1)}%`;
-      const cy = `${(((rect.top + rect.height * 0.5) / window.innerHeight) * 100).toFixed(1)}%`;
-      setMorphOrigin({ x: cx, y: cy });
-    }
-
-    setEnteringHref(href);
-    setTimeout(() => {
-      router.push(href);
-    }, 520);
+    startRouteMorph(router, href);
   };
 
   return (
@@ -123,7 +99,10 @@ export default function LandingPage() {
       {/* Layered Top Bar */}
       <header className="border-b border-[var(--border-main)] bg-[var(--bg-elevated)] shadow-[0_2px_10px_rgba(20,18,15,0.05)]">
         <div className="max-w-[1360px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div
+            className="flex items-center gap-2.5 min-w-0"
+            style={{ viewTransitionName: 'cm-brand' }}
+          >
             <CalcMethodsLogo size="md" />
             <div className="min-w-0 flex flex-col">
               <span className="font-grotesk text-xl font-bold tracking-tight text-[var(--ink-primary)] leading-none">
@@ -141,6 +120,7 @@ export default function LandingPage() {
               onClick={() => handleThemeChange(theme === 'light' ? 'dark' : 'light')}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+              style={{ viewTransitionName: 'cm-theme-btn' }}
               className="p-2 rounded-full border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent)] transition-colors"
             >
               {theme === 'light' ? (
@@ -163,11 +143,7 @@ export default function LandingPage() {
       </header>
 
       {/* Clean Single-Screen Hero */}
-      <main
-        className={`flex-1 flex items-start transition-[opacity,transform] duration-300 ease-out ${
-          enteringHref ? 'opacity-0 scale-[0.985]' : 'opacity-100 scale-100'
-        }`}
-      >
+      <main className="flex-1 flex items-start">
         <div className="max-w-[1360px] w-full mx-auto px-6 lg:px-10 py-10 lg:py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             {/* Left: Headline + 4 Feature Bullets + Unmissable CTA */}
@@ -252,12 +228,7 @@ export default function LandingPage() {
 
             {/* Right: Interactive Live Preview */}
             <div className="lg:col-span-6">
-              <div
-                ref={previewCardRef}
-                className={`rounded-2xl border border-[var(--border-main)] bg-[var(--plot-bg)] shadow-[0_24px_56px_rgba(20,18,15,0.16)] overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  enteringHref ? 'scale-[1.06]' : 'scale-100'
-                }`}
-              >
+              <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--plot-bg)] shadow-[0_24px_56px_rgba(20,18,15,0.16)] overflow-hidden">
                 <div className="px-4 py-2.5 border-b border-[var(--plot-border)] bg-[var(--plot-header)] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-mono text-xs" role="tablist" aria-label="Live curve demonstrations">
                     {(
@@ -321,93 +292,6 @@ export default function LandingPage() {
       </main>
 
       <SiteFooter className="mt-0" />
-
-      {/* Graphic Mathematical Coordinate & Curve Morph Transition (Zero Loader Text) */}
-      {enteringHref && (
-        <div
-          className="fixed inset-0 z-50 pointer-events-none overflow-hidden"
-          aria-hidden="true"
-        >
-          {/* Dark Plot Portal Expanding from Live Canvas Center */}
-          <div
-            className="absolute inset-0 bg-[#0E131B] animate-[morphCircleWipe_0.52s_cubic-bezier(0.22,1,0.36,1)_forwards]"
-            style={
-              {
-                '--morph-x': morphOrigin.x,
-                '--morph-y': morphOrigin.y,
-              } as React.CSSProperties
-            }
-          >
-            {/* Expanding Coordinate Grid + Animated Cubic & Tangent Vector */}
-            <svg
-              viewBox="0 0 1280 720"
-              preserveAspectRatio="none"
-              className="w-full h-full animate-[morphGridExpand_0.52s_cubic-bezier(0.22,1,0.36,1)_forwards]"
-            >
-              <defs>
-                <pattern
-                  id="morphGrid"
-                  width="64"
-                  height="64"
-                  patternUnits="userSpaceOnUse"
-                >
-                  <path
-                    d="M 64 0 L 0 0 0 64"
-                    fill="none"
-                    stroke="rgba(148, 163, 184, 0.14)"
-                    strokeWidth="1"
-                  />
-                </pattern>
-              </defs>
-              <rect width="1280" height="720" fill="url(#morphGrid)" />
-              {/* Axes */}
-              <line
-                x1="0"
-                y1="440"
-                x2="1280"
-                y2="440"
-                stroke="rgba(148, 163, 184, 0.28)"
-                strokeWidth="1.5"
-              />
-              <line
-                x1="340"
-                y1="0"
-                x2="340"
-                y2="720"
-                stroke="rgba(148, 163, 184, 0.28)"
-                strokeWidth="1.5"
-              />
-              {/* Glowing Numerical Spline Curve */}
-              <path
-                d="M 40 590 C 260 560, 440 490, 640 360 S 1020 130, 1240 80"
-                fill="none"
-                stroke="#38BDF8"
-                strokeWidth="4"
-                strokeLinecap="round"
-                strokeDasharray="1600"
-                className="animate-[morphCurveDraw_0.48s_cubic-bezier(0.22,1,0.36,1)_forwards]"
-              />
-              {/* Glowing Tangent Secant Ray */}
-              <path
-                d="M 300 590 L 1060 110"
-                fill="none"
-                stroke="#FB923C"
-                strokeWidth="2.5"
-                strokeDasharray="10 8"
-                opacity="0.9"
-              />
-              {/* Root / Tangent Nodes */}
-              <circle cx="640" cy="360" r="8" fill="#FB923C" />
-              <circle cx="540" cy="440" r="9" fill="#34D399" />
-            </svg>
-          </div>
-
-          {/* Warm Paper/Obsidian Radial Reveal Unfolding into Studio Workspace */}
-          <div
-            className="absolute inset-0 bg-[var(--bg-workspace)] animate-[morphRevealTarget_0.34s_cubic-bezier(0.22,1,0.36,1)_0.22s_both]"
-          />
-        </div>
-      )}
     </div>
   );
 }
