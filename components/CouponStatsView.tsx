@@ -142,7 +142,7 @@ export function CouponStatsView({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs font-medium hover:border-[var(--accent)] transition-colors"
             >
-              <span>GA4 (G-S23Q4YKQMC)</span>
+              <span>Google Analytics</span>
               <ExternalLink className="w-3 h-3" />
             </a>
             <a

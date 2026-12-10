@@ -60,6 +60,11 @@ export default function LandingPage() {
   const [heroMode, setHeroMode] = useState<HeroDemoMode>('newton');
   const [telemetry, setTelemetry] = useState<CanvasTelemetry>(DEFAULT_TELEMETRY);
   const [enteringHref, setEnteringHref] = useState<string | null>(null);
+  const [morphOrigin, setMorphOrigin] = useState<{ x: string; y: string }>({
+    x: '72%',
+    y: '48%',
+  });
+  const previewCardRef = React.useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     try {
@@ -100,10 +105,17 @@ export default function LandingPage() {
       return;
     }
 
+    const rect = previewCardRef.current?.getBoundingClientRect();
+    if (rect && window.innerWidth > 0 && window.innerHeight > 0) {
+      const cx = `${(((rect.left + rect.width * 0.5) / window.innerWidth) * 100).toFixed(1)}%`;
+      const cy = `${(((rect.top + rect.height * 0.5) / window.innerHeight) * 100).toFixed(1)}%`;
+      setMorphOrigin({ x: cx, y: cy });
+    }
+
     setEnteringHref(href);
     setTimeout(() => {
       router.push(href);
-    }, 340);
+    }, 520);
   };
 
   return (
@@ -240,7 +252,12 @@ export default function LandingPage() {
 
             {/* Right: Interactive Live Preview */}
             <div className="lg:col-span-6">
-              <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--plot-bg)] shadow-[0_24px_56px_rgba(20,18,15,0.16)] overflow-hidden">
+              <div
+                ref={previewCardRef}
+                className={`rounded-2xl border border-[var(--border-main)] bg-[var(--plot-bg)] shadow-[0_24px_56px_rgba(20,18,15,0.16)] overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  enteringHref ? 'scale-[1.06]' : 'scale-100'
+                }`}
+              >
                 <div className="px-4 py-2.5 border-b border-[var(--plot-border)] bg-[var(--plot-header)] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-mono text-xs" role="tablist" aria-label="Live curve demonstrations">
                     {(
@@ -305,25 +322,90 @@ export default function LandingPage() {
 
       <SiteFooter className="mt-0" />
 
-      {/* Smooth Transition Veil into Interactive Studio */}
+      {/* Graphic Mathematical Coordinate & Curve Morph Transition (Zero Loader Text) */}
       {enteringHref && (
         <div
-          className="fixed inset-0 z-50 bg-[var(--bg-workspace)]/95 backdrop-blur-md flex flex-col items-center justify-center gap-4 transition-opacity duration-200"
-          role="status"
-          aria-live="polite"
+          className="fixed inset-0 z-50 pointer-events-none overflow-hidden"
+          aria-hidden="true"
         >
-          <div className="flex items-center gap-3">
-            <CalcMethodsLogo size="md" />
-            <span className="font-grotesk text-xl font-bold text-[var(--ink-primary)]">
-              CalcMethods
-            </span>
+          {/* Dark Plot Portal Expanding from Live Canvas Center */}
+          <div
+            className="absolute inset-0 bg-[#0E131B] animate-[morphCircleWipe_0.52s_cubic-bezier(0.22,1,0.36,1)_forwards]"
+            style={
+              {
+                '--morph-x': morphOrigin.x,
+                '--morph-y': morphOrigin.y,
+              } as React.CSSProperties
+            }
+          >
+            {/* Expanding Coordinate Grid + Animated Cubic & Tangent Vector */}
+            <svg
+              viewBox="0 0 1280 720"
+              preserveAspectRatio="none"
+              className="w-full h-full animate-[morphGridExpand_0.52s_cubic-bezier(0.22,1,0.36,1)_forwards]"
+            >
+              <defs>
+                <pattern
+                  id="morphGrid"
+                  width="64"
+                  height="64"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <path
+                    d="M 64 0 L 0 0 0 64"
+                    fill="none"
+                    stroke="rgba(148, 163, 184, 0.14)"
+                    strokeWidth="1"
+                  />
+                </pattern>
+              </defs>
+              <rect width="1280" height="720" fill="url(#morphGrid)" />
+              {/* Axes */}
+              <line
+                x1="0"
+                y1="440"
+                x2="1280"
+                y2="440"
+                stroke="rgba(148, 163, 184, 0.28)"
+                strokeWidth="1.5"
+              />
+              <line
+                x1="340"
+                y1="0"
+                x2="340"
+                y2="720"
+                stroke="rgba(148, 163, 184, 0.28)"
+                strokeWidth="1.5"
+              />
+              {/* Glowing Numerical Spline Curve */}
+              <path
+                d="M 40 590 C 260 560, 440 490, 640 360 S 1020 130, 1240 80"
+                fill="none"
+                stroke="#38BDF8"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray="1600"
+                className="animate-[morphCurveDraw_0.48s_cubic-bezier(0.22,1,0.36,1)_forwards]"
+              />
+              {/* Glowing Tangent Secant Ray */}
+              <path
+                d="M 300 590 L 1060 110"
+                fill="none"
+                stroke="#FB923C"
+                strokeWidth="2.5"
+                strokeDasharray="10 8"
+                opacity="0.9"
+              />
+              {/* Root / Tangent Nodes */}
+              <circle cx="640" cy="360" r="8" fill="#FB923C" />
+              <circle cx="540" cy="440" r="9" fill="#34D399" />
+            </svg>
           </div>
-          <div className="w-44 h-1 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
-            <div className="w-1/2 h-full rounded-full bg-[var(--accent)] animate-[transitionBarSweep_0.65s_ease-in-out_infinite]" />
-          </div>
-          <p className="text-xs font-mono text-[var(--ink-muted)]">
-            Opening interactive study workspace&hellip;
-          </p>
+
+          {/* Warm Paper/Obsidian Radial Reveal Unfolding into Studio Workspace */}
+          <div
+            className="absolute inset-0 bg-[var(--bg-workspace)] animate-[morphRevealTarget_0.34s_cubic-bezier(0.22,1,0.36,1)_0.22s_both]"
+          />
         </div>
       )}
     </div>
