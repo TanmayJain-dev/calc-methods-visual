@@ -1652,7 +1652,10 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
 
       {/* Interactive Plot Canvas */}
       <div className="p-4 sm:p-5 bg-[var(--bg-workspace)] space-y-4">
-        <div className="rounded-md overflow-hidden border border-[var(--plot-border)] bg-[var(--plot-bg)]">
+        <div
+          style={{ viewTransitionName: 'cm-plot-stage' }}
+          className="rounded-md overflow-hidden border border-[var(--plot-border)] bg-[var(--plot-bg)]"
+        >
           <div className="px-3 sm:px-4 py-2 bg-[var(--plot-header)] border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
             <span className="text-slate-300">
               Domain [{view.xMin.toFixed(1)}, {view.xMax.toFixed(1)}] &middot;{' '}

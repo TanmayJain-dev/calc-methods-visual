@@ -166,20 +166,18 @@ body {
 @keyframes vtOldMorphOut {
   from {
     opacity: 1;
-    transform: scale(1);
-    filter: blur(0px);
+    transform: scale(1) translate3d(0, 0, 0);
   }
   to {
     opacity: 0;
-    transform: scale(0.95);
-    filter: blur(4px);
+    transform: scale(0.97) translate3d(0, -10px, 0);
   }
 }
 
 @keyframes vtNewMorphIn {
   from {
     opacity: 0;
-    transform: scale(1.035) translate3d(0, 12px, 0);
+    transform: scale(1.02) translate3d(0, 18px, 0);
   }
   to {
     opacity: 1;
@@ -188,17 +186,25 @@ body {
 }
 
 ::view-transition-old(root) {
-  animation: vtOldMorphOut 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vtOldMorphOut 0.78s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 ::view-transition-new(root) {
-  animation: vtNewMorphIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: vtNewMorphIn 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+::view-transition-group(cm-header),
 ::view-transition-group(cm-brand),
-::view-transition-group(cm-theme-btn) {
-  animation-duration: 0.48s;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+::view-transition-group(cm-theme-btn),
+::view-transition-group(cm-plot-stage) {
+  animation-duration: 0.85s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-old(cm-plot-stage),
+::view-transition-new(cm-plot-stage) {
+  height: 100%;
+  width: 100%;
 }
 
 @media (max-width: 640px) {

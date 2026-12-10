@@ -140,7 +140,10 @@ function StudioWorkspace() {
       <KatexLoader />
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-main)] bg-[var(--bg-elevated)]/95 backdrop-blur-sm shadow-[0_2px_10px_rgba(20,18,15,0.06)]">
+      <header
+        style={{ viewTransitionName: 'cm-header' }}
+        className="sticky top-0 z-30 border-b border-[var(--border-main)] bg-[var(--bg-elevated)]/95 backdrop-blur-sm shadow-[0_2px_10px_rgba(20,18,15,0.06)]"
+      >
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           {/* Left: Sidebar Toggle + Clean Brand */}
           <div className="flex items-center gap-2.5 min-w-0">

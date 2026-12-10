@@ -97,7 +97,10 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-workspace)] text-[var(--ink-primary)] selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
       {/* Layered Top Bar */}
-      <header className="border-b border-[var(--border-main)] bg-[var(--bg-elevated)] shadow-[0_2px_10px_rgba(20,18,15,0.05)]">
+      <header
+        style={{ viewTransitionName: 'cm-header' }}
+        className="border-b border-[var(--border-main)] bg-[var(--bg-elevated)] shadow-[0_2px_10px_rgba(20,18,15,0.05)]"
+      >
         <div className="max-w-[1360px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
           <div
             className="flex items-center gap-2.5 min-w-0"
@@ -228,7 +231,10 @@ export default function LandingPage() {
 
             {/* Right: Interactive Live Preview */}
             <div className="lg:col-span-6">
-              <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--plot-bg)] shadow-[0_24px_56px_rgba(20,18,15,0.16)] overflow-hidden">
+              <div
+                style={{ viewTransitionName: 'cm-plot-stage' }}
+                className="rounded-2xl border border-[var(--border-main)] bg-[var(--plot-bg)] shadow-[0_24px_56px_rgba(20,18,15,0.16)] overflow-hidden"
+              >
                 <div className="px-4 py-2.5 border-b border-[var(--plot-border)] bg-[var(--plot-header)] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-mono text-xs" role="tablist" aria-label="Live curve demonstrations">
                     {(
