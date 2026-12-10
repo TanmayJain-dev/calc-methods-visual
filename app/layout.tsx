@@ -49,7 +49,9 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 
 const SITE_URL = "https://calcmethods.vercel.app";
 const GA_MEASUREMENT_ID =
-  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || process.env.GA_MEASUREMENT_ID;
+  process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
+  process.env.GA_MEASUREMENT_ID ||
+  "G-S23Q4YKQMC";
 
 export const viewport: Viewport = {
   width: 1280,
