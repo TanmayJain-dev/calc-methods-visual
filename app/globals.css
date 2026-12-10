@@ -2,16 +2,17 @@
 
 :root,
 [data-theme="light"] {
-  --bg-workspace: #F8F6F0;
-  --bg-surface: #FFFFFF;
-  --bg-elevated: #FDFCF9;
-  --bg-subtle: #EFECE3;
-  --border-main: #D2CCC0;
-  --border-subtle: #E6E1D6;
+  /* Warm sandstone parchment hierarchy for clear layer separation without stark white glare */
+  --bg-workspace: #EFEAE0;
+  --bg-surface: #FCFBF8;
+  --bg-elevated: #F5F0E6;
+  --bg-subtle: #E5DEC9;
+  --border-main: #C8BFA9;
+  --border-subtle: #DED7C6;
 
-  --ink-primary: #0F172A;
-  --ink-secondary: #1F2937;
-  --ink-muted: #475569;
+  --ink-primary: #14120F;
+  --ink-secondary: #2E2922;
+  --ink-muted: #5E5649;
 
   /* Inset dark plot canvas keeps colored mathematical curves razor-sharp */
   --plot-bg: #0E131B;

@@ -2,15 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import {
-  ArrowRight,
-  BookOpen,
-  ClipboardCheck,
-  FileText,
-  LineChart,
-  Moon,
-  Sun,
-} from 'lucide-react';
+import { ArrowRight, Moon, Sun } from 'lucide-react';
 import {
   ConvergenceCanvas,
   type CanvasTelemetry,
@@ -29,29 +21,6 @@ const DEFAULT_TELEMETRY: CanvasTelemetry = {
   errorValue: '0.0000',
   hint: 'Drag across curve to move x₀',
 };
-
-const INSIDE_ITEMS = [
-  {
-    icon: LineChart,
-    title: '21 Interactive Graphs',
-    detail: 'Drag guesses & watch roots converge',
-  },
-  {
-    icon: BookOpen,
-    title: 'Exam Step Tables',
-    detail: 'Exact definitions & 4-decimal working',
-  },
-  {
-    icon: FileText,
-    title: '12 Solved IPU PYQs',
-    detail: 'Question papers + full answer keys',
-  },
-  {
-    icon: ClipboardCheck,
-    title: 'Notes & Mock Tests',
-    detail: 'Approved PDFs + 60m / 3h practice',
-  },
-];
 
 export default function LandingPage() {
   const [theme, setTheme] = useState<ThemeMode>('light');
@@ -84,8 +53,8 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-workspace)] text-[var(--ink-primary)] selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
-      {/* Compact Top Bar */}
-      <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-workspace)]">
+      {/* Layered Top Bar */}
+      <header className="border-b border-[var(--border-main)] bg-[var(--bg-elevated)] shadow-[0_2px_10px_rgba(20,18,15,0.05)]">
         <div className="max-w-[1360px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <CalcMethodsLogo size="md" />
@@ -105,7 +74,7 @@ export default function LandingPage() {
               onClick={() => handleThemeChange(theme === 'light' ? 'dark' : 'light')}
               aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
               title={theme === 'light' ? 'Dark mode' : 'Light mode'}
-              className="p-2 rounded-full border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:border-[var(--accent)] transition-colors"
+              className="p-2 rounded-full border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent)] transition-colors"
             >
               {theme === 'light' ? (
                 <Moon className="w-4 h-4" />
@@ -116,73 +85,62 @@ export default function LandingPage() {
 
             <Link
               href="/studio"
-              className="font-grotesk text-sm font-semibold px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="font-grotesk text-sm font-semibold px-4 py-2 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap"
             >
-              <span>Start Studying</span>
+              <span>Open App</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Single-Screen Hero (Top-aligned so mobile 1280px mode shows hero immediately) */}
+      {/* Clean Single-Screen Hero */}
       <main className="flex-1 flex items-start">
-        <div className="max-w-[1360px] w-full mx-auto px-6 lg:px-10 py-10 lg:py-14">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* Left: Instant Clarity + Dominant CTA */}
+        <div className="max-w-[1360px] w-full mx-auto px-6 lg:px-10 py-10 lg:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+            {/* Left: Simple Copy + Unmissable Blended Primary Button */}
             <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 font-mono text-xs text-[var(--accent)] font-semibold uppercase tracking-wider">
-                <span>GGSIPU &middot; ES-201 &middot; Units 1&ndash;4</span>
-              </div>
+              <p className="font-mono text-xs text-[var(--accent)] font-semibold uppercase tracking-wider">
+                Computational Methods &middot; IPU Exam Prep
+              </p>
 
-              <h1 className="font-display font-normal text-5xl xl:text-[4rem] leading-[1.0] tracking-[-0.02em] text-[var(--ink-primary)]">
-                Don&apos;t cram formulas. See every method{' '}
-                <em className="italic text-[var(--accent)]">work live.</em>
+              <h1 className="font-display font-normal text-5xl xl:text-[4.2rem] leading-[0.98] tracking-[-0.02em] text-[var(--ink-primary)]">
+                Don&apos;t cram formulas. Watch every method{' '}
+                <em className="italic text-[var(--accent)]">come alive.</em>
               </h1>
 
-              {/* Scannable 2x2 Inside Overview — Zero Paragraph Wall */}
-              <div className="grid grid-cols-2 gap-x-6 gap-y-3.5 pt-1">
-                {INSIDE_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div key={item.title} className="flex items-start gap-2.5">
-                      <Icon className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
-                      <div className="leading-snug">
-                        <div className="font-grotesk text-sm font-bold text-[var(--ink-primary)]">
-                          {item.title}
-                        </div>
-                        <div className="text-xs text-[var(--ink-muted)] mt-0.5">
-                          {item.detail}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <p className="font-grotesk text-lg leading-relaxed text-[var(--ink-secondary)] max-w-[42ch]">
+                Interactive graphs, step-by-step exam solutions, and solved IPU papers &mdash; built
+                to make everything click visually.
+              </p>
 
-              {/* Huge Dominant Primary CTA */}
-              <div className="space-y-3 pt-2">
+              {/* Larger, Cohesive Blended CTA Button */}
+              <div className="space-y-4 pt-2">
                 <Link
                   href="/studio"
-                  className="group w-full sm:w-auto font-grotesk text-base sm:text-lg font-bold px-8 py-4.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] shadow-[0_14px_34px_rgba(194,65,12,0.30)] hover:shadow-[0_18px_42px_rgba(194,65,12,0.40)] hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-center gap-3 transition-all"
+                  className="group w-full sm:w-auto font-grotesk text-lg sm:text-xl font-bold pl-8 pr-5 py-4.5 rounded-2xl bg-gradient-to-r from-[#C2410C] via-[#D94E14] to-[#EA580C] dark:from-[#F97316] dark:via-[#FB923C] dark:to-[#F97316] text-white dark:text-[#0E0D0B] shadow-[0_16px_38px_rgba(194,65,12,0.32)] hover:shadow-[0_20px_46px_rgba(194,65,12,0.44)] ring-1 ring-white/20 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-between sm:justify-center gap-5 transition-all"
                 >
-                  <span>Start Studying &mdash; All 21 Topics &amp; PYQs</span>
-                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform shrink-0" />
+                  <span>Try It Hands-On</span>
+                  <span className="w-9 h-9 rounded-xl bg-black/15 dark:bg-black/15 flex items-center justify-center group-hover:translate-x-1 transition-transform shrink-0">
+                    <ArrowRight className="w-5 h-5" />
+                  </span>
                 </Link>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[var(--ink-muted)]">
-                  <span>Free · No sign-up</span>
-                  <span aria-hidden="true">&middot;</span>
-                  <Link href="/studio?tab=pyqs" className="hover:text-[var(--accent)] underline underline-offset-4">
-                    Jump to IPU PYQs
+                  <Link href="/studio" className="hover:text-[var(--accent)] transition-colors">
+                    Interactive Graphs
                   </Link>
                   <span aria-hidden="true">&middot;</span>
-                  <Link href="/studio?tab=notes" className="hover:text-[var(--accent)] underline underline-offset-4">
-                    Notes PDFs
+                  <Link href="/studio?tab=pyqs" className="hover:text-[var(--accent)] transition-colors">
+                    Solved PYQs
                   </Link>
                   <span aria-hidden="true">&middot;</span>
-                  <Link href="/studio?tab=mock" className="hover:text-[var(--accent)] underline underline-offset-4">
-                    Practice Exam
+                  <Link href="/studio?tab=notes" className="hover:text-[var(--accent)] transition-colors">
+                    Notes
+                  </Link>
+                  <span aria-hidden="true">&middot;</span>
+                  <Link href="/studio?tab=mock" className="hover:text-[var(--accent)] transition-colors">
+                    Mock Exams
                   </Link>
                 </div>
               </div>
@@ -190,7 +148,7 @@ export default function LandingPage() {
 
             {/* Right: Interactive Live Preview */}
             <div className="lg:col-span-6">
-              <div className="rounded-2xl border border-[var(--plot-border)] bg-[var(--plot-bg)] shadow-2xl overflow-hidden">
+              <div className="rounded-2xl border border-[var(--border-main)] bg-[var(--plot-bg)] shadow-[0_24px_56px_rgba(20,18,15,0.16)] overflow-hidden">
                 <div className="px-4 py-2.5 border-b border-[var(--plot-border)] bg-[var(--plot-header)] flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-mono text-xs" role="tablist" aria-label="Live curve demonstrations">
                     {(
@@ -224,7 +182,7 @@ export default function LandingPage() {
                     href="/studio"
                     className="text-[11px] font-mono text-[#FB923C] hover:underline inline-flex items-center gap-1"
                   >
-                    <span>Try all 21 graphs</span>
+                    <span>Explore full graph</span>
                     <ArrowRight className="w-3 h-3" />
                   </Link>
                 </div>

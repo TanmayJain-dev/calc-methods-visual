@@ -136,7 +136,7 @@ function StudioWorkspace() {
       <KatexLoader />
 
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border-main)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-[var(--border-main)] bg-[var(--bg-elevated)]/95 backdrop-blur-sm shadow-[0_2px_10px_rgba(20,18,15,0.06)]">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           {/* Left: Sidebar Toggle + Clean Brand */}
           <div className="flex items-center gap-2.5 min-w-0">
@@ -359,7 +359,7 @@ function StudioWorkspace() {
                   : 'hidden'
               } ${
                 sidebarOpen
-                  ? 'lg:block lg:w-[270px] lg:shrink-0 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:pr-2'
+                  ? 'lg:block lg:w-[274px] lg:shrink-0 lg:sticky lg:top-20 lg:self-start lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-[var(--border-main)] lg:bg-[var(--bg-surface)] lg:p-4 lg:shadow-[0_2px_8px_rgba(20,18,15,0.04)]'
                   : 'lg:hidden'
               }`}
             >
