@@ -44,12 +44,12 @@ export function AheadPromoWidget() {
 
   return (
     <>
-      {/* Gentle Hanging Balloon / Lantern Medallion */}
+      {/* Gentle Hanging Balloon / Lantern Medallion (bottom-right above tab bar on mobile, top-right on md+) */}
       <div
-        className="fixed top-[92px] md:top-14 right-3 md:right-5 z-25 flex flex-col items-center pointer-events-none select-none"
+        className="fixed bottom-16 right-3 md:bottom-auto md:top-14 md:right-5 z-25 flex flex-col items-center pointer-events-none select-none"
         aria-label="AheadOfficial Course Offer"
       >
-        <div className="w-[1.5px] h-6 md:h-9 bg-gradient-to-b from-[#0B2E96] via-[#26C6F9] to-[#0B2E96] opacity-75" />
+        <div className="hidden md:block w-[1.5px] h-9 bg-gradient-to-b from-[#0B2E96] via-[#26C6F9] to-[#0B2E96] opacity-75" />
 
         <div className="relative pointer-events-auto">
           <button
@@ -73,7 +73,7 @@ export function AheadPromoWidget() {
       {/* Compact Floating Popover Card */}
       {popoverOpen && (
         <div
-          className="fixed top-[156px] md:top-[124px] right-3 sm:right-6 z-40 w-[calc(100vw-1.5rem)] max-w-[336px] rounded-2xl border border-[#26C6F9]/40 bg-[var(--bg-surface)] shadow-[0_20px_50px_rgba(6,18,51,0.35)] overflow-hidden"
+          className="fixed bottom-[124px] md:bottom-auto md:top-[124px] right-3 sm:right-6 z-40 w-[calc(100vw-1.5rem)] max-w-[336px] rounded-2xl border border-[#26C6F9]/40 bg-[var(--bg-surface)] shadow-[0_20px_50px_rgba(6,18,51,0.35)] overflow-hidden"
           role="dialog"
           aria-label="AheadOfficial Course Discount"
         >

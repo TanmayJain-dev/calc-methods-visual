@@ -1,334 +1,642 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calculator, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Info } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 
-type KeyId =
-  | 'shift' | 'alpha' | 'mode' | 'on' | 'replay' | 'del' | 'ac'
-  | 'fraction' | 'sqrt' | 'square' | 'power' | 'log' | 'ln' | 'sin' | 'cos' | 'tan'
-  | 'lparen' | 'rparen' | 'comma' | 'div' | 'mul' | 'minus' | 'plus' | 'equals'
-  | 'n0' | 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' | 'n7' | 'n8' | 'n9' | 'dot' | 'neg'
-  | 'calc' | 'integral' | 'inverse' | 'logbase' | 'dms' | 'rcl' | 'eng' | 'sd' | 'memory' | 'ans';
+export type KeyId =
+  | 'shift'
+  | 'alpha'
+  | 'replay'
+  | 'replayUp'
+  | 'replayDown'
+  | 'replayLeft'
+  | 'replayRight'
+  | 'mode'
+  | 'on'
+  | 'calc'
+  | 'integral'
+  | 'inverse'
+  | 'logbase'
+  | 'fraction'
+  | 'sqrt'
+  | 'square'
+  | 'power'
+  | 'log'
+  | 'ln'
+  | 'neg'
+  | 'dms'
+  | 'hyp'
+  | 'sin'
+  | 'cos'
+  | 'tan'
+  | 'rcl'
+  | 'eng'
+  | 'lparen'
+  | 'rparen'
+  | 'sd'
+  | 'memory'
+  | 'n7'
+  | 'n8'
+  | 'n9'
+  | 'del'
+  | 'ac'
+  | 'n4'
+  | 'n5'
+  | 'n6'
+  | 'mul'
+  | 'div'
+  | 'n1'
+  | 'n2'
+  | 'n3'
+  | 'plus'
+  | 'minus'
+  | 'n0'
+  | 'dot'
+  | 'comma'
+  | 'ans'
+  | 'equals';
 
-type Model = { id: string; label: string; family: string; ready: boolean; note: string };
-const MODELS: Model[] = [
-  { id: 'fx-991es-plus-original', label: 'Casio fx-991ES PLUS (1st edition)', family: 'ES PLUS', ready: false, note: 'First-edition layout is a separate profile.' },
-  { id: 'fx-991es-plus-2', label: 'Casio fx-991ES PLUS (2nd edition)', family: 'ES PLUS · 2nd edition', ready: true, note: 'Keypad reference matched against your uploaded photograph; physical key behaviour still needs testing.' },
-  { id: 'fx-991cw', label: 'Casio fx-991CW', family: 'ClassWiz CW', ready: false, note: 'Redesigned keypad and icon-based HOME menu. Its key positions are not interchangeable with ES PLUS.' },
-  { id: 'fx-991ex', label: 'Casio fx-991EX', family: 'ClassWiz EX', ready: false, note: 'Earlier ClassWiz keypad and menu system; separate profile required.' },
-  { id: 'fx-991ms-2', label: 'Casio fx-991MS-2', family: 'MS', ready: false, note: 'Older two-line display and different input conventions.' },
+interface KeyHotspot {
+  id: KeyId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  round?: boolean;
+}
+
+interface WalkStep {
+  title: string;
+  key: KeyId;
+  detail: string;
+  exprHtml: string;
+  result?: string;
+  angleMode?: 'R' | 'D';
+  modBadge?: 'S' | 'A';
+  group: string;
+}
+
+interface TopicCalcWorkflow {
+  subtitle: string;
+  equationLabel: string;
+  examTrick: string;
+  defaultAngle?: 'R' | 'D';
+  steps: WalkStep[];
+}
+
+/**
+ * Pixel-calibrated directly against public/calculators/casio-fx-991es-plus-2.png
+ * (cropped official Casio fx-991ES PLUS 2nd Edition faceplate, 527x1101 px, aspect 0.4787).
+ */
+const CASIO_IMAGE = '/calculators/casio-fx-991es-plus-2.png';
+
+const KEY_HOTSPOTS: KeyHotspot[] = [
+  // Row 1: Control pills & 4-way REPLAY pad
+  { id: 'shift', x: 14.3, y: 38.6, w: 9.2, h: 4.1, round: true },
+  { id: 'alpha', x: 27.2, y: 38.6, w: 9.2, h: 4.1, round: true },
+  { id: 'replay', x: 50.0, y: 42.1, w: 27.0, h: 10.6, round: true },
+  { id: 'replayUp', x: 50.0, y: 38.4, w: 8.2, h: 3.8, round: true },
+  { id: 'replayDown', x: 50.0, y: 45.7, w: 8.2, h: 3.8, round: true },
+  { id: 'replayLeft', x: 39.8, y: 42.1, w: 8.2, h: 4.3, round: true },
+  { id: 'replayRight', x: 60.2, y: 42.1, w: 8.2, h: 4.3, round: true },
+  { id: 'mode', x: 72.1, y: 38.6, w: 9.2, h: 4.1, round: true },
+  { id: 'on', x: 85.1, y: 38.6, w: 9.2, h: 4.1, round: true },
+
+  // Row 2: CALC, Integral, Inverse, log_box
+  { id: 'calc', x: 14.9, y: 46.5, w: 11.2, h: 3.7 },
+  { id: 'integral', x: 27.9, y: 46.5, w: 11.2, h: 3.7 },
+  { id: 'inverse', x: 72.1, y: 46.5, w: 11.2, h: 3.7 },
+  { id: 'logbase', x: 85.1, y: 46.5, w: 11.2, h: 3.7 },
+
+  // Row 3: 6-column Scientific Row 1
+  { id: 'fraction', x: 14.9, y: 52.35, w: 11.2, h: 3.7 },
+  { id: 'sqrt', x: 28.8, y: 52.35, w: 11.2, h: 3.7 },
+  { id: 'square', x: 42.8, y: 52.35, w: 11.2, h: 3.7 },
+  { id: 'power', x: 56.8, y: 52.35, w: 11.2, h: 3.7 },
+  { id: 'log', x: 70.8, y: 52.35, w: 11.2, h: 3.7 },
+  { id: 'ln', x: 84.7, y: 52.35, w: 11.2, h: 3.7 },
+
+  // Row 4: 6-column Scientific Row 2
+  { id: 'neg', x: 14.9, y: 58.15, w: 11.2, h: 3.7 },
+  { id: 'dms', x: 28.8, y: 58.15, w: 11.2, h: 3.7 },
+  { id: 'hyp', x: 42.8, y: 58.15, w: 11.2, h: 3.7 },
+  { id: 'sin', x: 56.8, y: 58.15, w: 11.2, h: 3.7 },
+  { id: 'cos', x: 70.8, y: 58.15, w: 11.2, h: 3.7 },
+  { id: 'tan', x: 84.7, y: 58.15, w: 11.2, h: 3.7 },
+
+  // Row 5: 6-column Scientific Row 3
+  { id: 'rcl', x: 14.9, y: 63.85, w: 11.2, h: 3.7 },
+  { id: 'eng', x: 28.8, y: 63.85, w: 11.2, h: 3.7 },
+  { id: 'lparen', x: 42.8, y: 63.85, w: 11.2, h: 3.7 },
+  { id: 'rparen', x: 56.8, y: 63.85, w: 11.2, h: 3.7 },
+  { id: 'sd', x: 70.8, y: 63.85, w: 11.2, h: 3.7 },
+  { id: 'memory', x: 84.7, y: 63.85, w: 11.2, h: 3.7 },
+
+  // Row 6: 5-column Numeric Row 1
+  { id: 'n7', x: 16.8, y: 71.75, w: 13.8, h: 5.0 },
+  { id: 'n8', x: 33.4, y: 71.75, w: 13.8, h: 5.0 },
+  { id: 'n9', x: 50.0, y: 71.75, w: 13.8, h: 5.0 },
+  { id: 'del', x: 66.6, y: 71.75, w: 13.8, h: 5.0 },
+  { id: 'ac', x: 83.2, y: 71.75, w: 13.8, h: 5.0 },
+
+  // Row 7: 5-column Numeric Row 2
+  { id: 'n4', x: 16.8, y: 78.45, w: 13.8, h: 5.0 },
+  { id: 'n5', x: 33.4, y: 78.45, w: 13.8, h: 5.0 },
+  { id: 'n6', x: 50.0, y: 78.45, w: 13.8, h: 5.0 },
+  { id: 'mul', x: 66.6, y: 78.45, w: 13.8, h: 5.0 },
+  { id: 'div', x: 83.2, y: 78.45, w: 13.8, h: 5.0 },
+
+  // Row 8: 5-column Numeric Row 3
+  { id: 'n1', x: 16.8, y: 85.15, w: 13.8, h: 5.0 },
+  { id: 'n2', x: 33.4, y: 85.15, w: 13.8, h: 5.0 },
+  { id: 'n3', x: 50.0, y: 85.15, w: 13.8, h: 5.0 },
+  { id: 'plus', x: 66.6, y: 85.15, w: 13.8, h: 5.0 },
+  { id: 'minus', x: 83.2, y: 85.15, w: 13.8, h: 5.0 },
+
+  // Row 9: 5-column Numeric Row 4
+  { id: 'n0', x: 16.8, y: 91.85, w: 13.8, h: 5.0 },
+  { id: 'dot', x: 33.4, y: 91.85, w: 13.8, h: 5.0 },
+  { id: 'comma', x: 50.0, y: 91.85, w: 13.8, h: 5.0 },
+  { id: 'ans', x: 66.6, y: 91.85, w: 13.8, h: 5.0 },
+  { id: 'equals', x: 83.2, y: 91.85, w: 13.8, h: 5.0 },
 ];
 
-type Step =
-  | { kind: 'explain' | 'decision' | 'finish'; title: string; body: string; math?: string; interval?: string }
-  | { kind: 'calculator'; title: string; body: string; keys: KeyId[]; expression: string; result: string; resultLabel: string };
-
-const numKeys = (value: string): KeyId[] => value.split('').map((char) => {
-  if (char === '.') return 'dot';
-  if (char === '-') return 'minus';
-  return `n${char}` as KeyId;
-});
-const expressionKeys = (value: number): KeyId[] => [
-  'ac', ...numKeys(String(value)), 'power', 'n3', 'minus', 'n4', 'mul',
-  ...numKeys(String(value)), 'minus', 'n9', 'equals',
-];
-const midpointKeys = (left: number, right: number): KeyId[] => [
-  'ac', 'lparen', ...numKeys(String(left)), 'plus', ...numKeys(String(right)), 'rparen', 'div', 'n2', 'equals',
-];
-
-const BISECTION_STEPS: Step[] = [
-  { kind: 'explain', title: 'Understand the problem', body: 'Find a real root of f(x) = x³ − 4x − 9 using the Bisection Method. We are given the starting interval [2, 3]. First, verify that the interval brackets a root.', math: 'f(2) = −9,  f(3) = 6' },
-  { kind: 'calculator', title: 'Check the left endpoint: f(2)', body: 'Enter the function at x = 2. We will use the same expression pattern for each midpoint.', keys: expressionKeys(2), expression: '2³ − 4 × 2 − 9', result: '−9', resultLabel: 'f(2)' },
-  { kind: 'calculator', title: 'Check the right endpoint: f(3)', body: 'Now evaluate the same function at x = 3. Opposite signs mean at least one root lies between 2 and 3.', keys: expressionKeys(3), expression: '3³ − 4 × 3 − 9', result: '6', resultLabel: 'f(3)' },
-  { kind: 'decision', title: 'The interval is valid', body: 'Because f(2) × f(3) is negative, the function changes sign across [2, 3]. The Bisection Method can start. Keep the endpoints in your exam table.', math: 'f(2) · f(3) = (−9)(6) < 0', interval: 'Current interval: [2, 3]' },
-
-  { kind: 'explain', title: 'Iteration 1 · calculate the midpoint', body: 'Take the average of the two endpoints. This midpoint becomes the first approximation, c₁.', math: 'c₁ = (2 + 3) / 2' },
-  { kind: 'calculator', title: 'Calculate c₁ on the calculator', body: 'Press the highlighted keys in order. The calculator should return 2.5.', keys: midpointKeys(2, 3), expression: '(2 + 3) ÷ 2', result: '2.5', resultLabel: 'c₁' },
-  { kind: 'calculator', title: 'Evaluate f(c₁) = f(2.5)', body: 'Clear the previous result, enter the cubic function with x = 2.5, then press equals.', keys: expressionKeys(2.5), expression: '2.5³ − 4 × 2.5 − 9', result: '−3.375', resultLabel: 'f(c₁)' },
-  { kind: 'decision', title: 'Update the interval · iteration 1', body: 'The midpoint gives a negative value. Since f(3) is positive, the sign change is now between 2.5 and 3. Discard [2, 2.5].', math: 'f(2.5) < 0,  f(3) > 0', interval: 'New interval: [2.5, 3]' },
-
-  { kind: 'explain', title: 'Iteration 2 · narrow the interval', body: 'Use the new endpoints. The midpoint of 2.5 and 3 is the next approximation.', math: 'c₂ = (2.5 + 3) / 2' },
-  { kind: 'calculator', title: 'Calculate c₂', body: 'Enter the average of the updated endpoints.', keys: midpointKeys(2.5, 3), expression: '(2.5 + 3) ÷ 2', result: '2.75', resultLabel: 'c₂' },
-  { kind: 'calculator', title: 'Evaluate f(c₂) = f(2.75)', body: 'Use the same function-entry pattern with x = 2.75.', keys: expressionKeys(2.75), expression: '2.75³ − 4 × 2.75 − 9', result: '0.796875', resultLabel: 'f(c₂)' },
-  { kind: 'decision', title: 'Update the interval · iteration 2', body: 'This value is positive, while f(2.5) is negative. Keep the left endpoint and replace the right endpoint with 2.75.', math: 'f(2.5) < 0,  f(2.75) > 0', interval: 'New interval: [2.5, 2.75]' },
-
-  { kind: 'explain', title: 'Iteration 3 · calculate the next midpoint', body: 'The interval is smaller now. Repeat the midpoint formula with the latest endpoints.', math: 'c₃ = (2.5 + 2.75) / 2' },
-  { kind: 'calculator', title: 'Calculate c₃', body: 'Enter the updated endpoints and divide their sum by 2.', keys: midpointKeys(2.5, 2.75), expression: '(2.5 + 2.75) ÷ 2', result: '2.625', resultLabel: 'c₃' },
-  { kind: 'calculator', title: 'Evaluate f(c₃) = f(2.625)', body: 'Substitute 2.625 into the original function.', keys: expressionKeys(2.625), expression: '2.625³ − 4 × 2.625 − 9', result: '−1.412109375', resultLabel: 'f(c₃)' },
-  { kind: 'decision', title: 'Update the interval · iteration 3', body: 'The function value is negative. The positive endpoint remains 2.75, so the new bracket is [2.625, 2.75].', math: 'f(2.625) < 0,  f(2.75) > 0', interval: 'New interval: [2.625, 2.75]' },
-
-  { kind: 'explain', title: 'Iteration 4 · calculate the midpoint', body: 'Repeat the same process. Only the interval endpoints change; the method itself stays the same.', math: 'c₄ = (2.625 + 2.75) / 2' },
-  { kind: 'calculator', title: 'Calculate c₄', body: 'Enter the new endpoints to obtain the fourth approximation.', keys: midpointKeys(2.625, 2.75), expression: '(2.625 + 2.75) ÷ 2', result: '2.6875', resultLabel: 'c₄' },
-  { kind: 'calculator', title: 'Evaluate f(c₄) = f(2.6875)', body: 'Evaluate the same cubic expression at the new midpoint.', keys: expressionKeys(2.6875), expression: '2.6875³ − 4 × 2.6875 − 9', result: '−0.339111328125', resultLabel: 'f(c₄)' },
-  { kind: 'decision', title: 'Update the interval · iteration 4', body: 'The value is still negative, so the root remains between 2.6875 and 2.75.', math: 'f(2.6875) < 0,  f(2.75) > 0', interval: 'New interval: [2.6875, 2.75]' },
-
-  { kind: 'explain', title: 'Iteration 5 · final midpoint for this example', body: 'One more bisection halves the interval again. This gives the fifth midpoint approximation.', math: 'c₅ = (2.6875 + 2.75) / 2' },
-  { kind: 'calculator', title: 'Calculate c₅', body: 'Enter the final midpoint calculation.', keys: midpointKeys(2.6875, 2.75), expression: '(2.6875 + 2.75) ÷ 2', result: '2.71875', resultLabel: 'c₅' },
-  { kind: 'calculator', title: 'Evaluate f(c₅) = f(2.71875)', body: 'Evaluate the function at the fifth midpoint. Its positive sign tells us which half-interval to retain.', keys: expressionKeys(2.71875), expression: '2.71875³ − 4 × 2.71875 − 9', result: '0.220916748046875', resultLabel: 'f(c₅)' },
-  { kind: 'finish', title: 'Bisection solution · exam-ready conclusion', body: 'Since f(c₅) is positive and f(2.6875) is negative, the root is bracketed by [2.6875, 2.71875]. The fifth midpoint is 2.71875. If a more accurate answer is required, continue bisecting this smaller interval.', math: 'Root ∈ [2.6875, 2.71875]  ·  c₅ = 2.71875', interval: 'After 5 iterations: [2.6875, 2.71875]' },
-];
-
-const KEY_INPUT: Partial<Record<KeyId, string>> = {
-  lparen: '(', rparen: ')', comma: 'E', div: '÷', mul: '×', minus: '−', plus: '+',
-  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', neg: '(−)',
-  calc: 'CALC', integral: '∫', inverse: 'x⁻¹', logbase: 'log□', dms: '°′″', rcl: 'RCL', eng: 'ENG', sd: 'S⇔D', memory: 'M+', ans: 'Ans', power: '^',
+export const KEY_LABELS: Record<KeyId, string> = {
+  shift: 'SHIFT',
+  alpha: 'ALPHA',
+  replay: 'REPLAY',
+  replayUp: '▲',
+  replayDown: '▼',
+  replayLeft: '◀',
+  replayRight: '▶',
+  mode: 'MODE',
+  on: 'ON',
+  calc: 'CALC',
+  integral: '∫□',
+  inverse: 'x⁻¹',
+  logbase: 'log□(□)',
+  fraction: '□/□',
+  sqrt: '√□',
+  square: 'x²',
+  power: 'x^□',
+  log: 'log',
+  ln: 'ln',
+  neg: '(−)',
+  dms: '° ′ ″',
+  hyp: 'hyp',
+  sin: 'sin',
+  cos: 'cos',
+  tan: 'tan',
+  rcl: 'RCL',
+  eng: 'ENG',
+  lparen: '(',
+  rparen: ') [X]',
+  sd: 'S⇔D',
+  memory: 'M+',
+  n7: '7',
+  n8: '8',
+  n9: '9',
+  del: 'DEL',
+  ac: 'AC',
+  n4: '4',
+  n5: '5',
+  n6: '6',
+  mul: '×',
+  div: '÷',
+  n1: '1',
+  n2: '2',
+  n3: '3',
+  plus: '+',
+  minus: '−',
+  n0: '0',
+  dot: '.',
+  comma: '×10ˣ',
+  ans: 'Ans',
+  equals: '=',
 };
 
-const KEY_LABELS: Record<KeyId, string> = {
-  shift: 'SHIFT', alpha: 'ALPHA', mode: 'MODE', on: 'ON', replay: 'REPLAY', del: 'DEL', ac: 'AC',
-  fraction: 'a b/c', sqrt: '√', square: 'x²', power: 'x^□', log: 'log', ln: 'ln', sin: 'sin', cos: 'cos', tan: 'tan',
-  lparen: '(', rparen: ')', comma: '×10ˣ', div: '÷', mul: '×', minus: '−', plus: '+', equals: '=',
-  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', neg: '(−)',
+const BISECTION_WORKFLOW: TopicCalcWorkflow = {
+  subtitle: 'Type f(X) = X³ − 4X − 9 once, then test intervals cleanly using CALC.',
+  equationLabel: 'f(x) = x³ − 4x − 9 = 0 on [2, 3]',
+  examTrick: 'Never retype the polynomial 6 times! Press ALPHA → ) for X, then use CALC for every midpoint.',
+  steps: [
+    { group: '1. Clear', title: 'Reset workspace', key: 'ac', detail: 'Press AC to clear any old expression.', exprHtml: '▯' },
+    { group: '2. Type f(X)', title: 'Activate ALPHA for X', key: 'alpha', detail: 'Tap ALPHA to enter pink variable mode.', exprHtml: '▯', modBadge: 'A' },
+    { group: '2. Type f(X)', title: 'Insert X using ) key', key: 'rparen', detail: 'Press ) to type the variable X.', exprHtml: 'X▯' },
+    { group: '2. Type f(X)', title: 'Open exponent box', key: 'power', detail: 'Press x^□ to move cursor into the exponent.', exprHtml: 'X<sup>▯</sup>' },
+    { group: '2. Type f(X)', title: 'Enter power 3', key: 'n3', detail: 'Type 3 in the exponent.', exprHtml: 'X<sup>3▯</sup>' },
+    { group: '2. Type f(X)', title: 'Exit superscript with ▶', key: 'replayRight', detail: 'Crucial: tap Right Arrow ▶ on Replay so − 4X does not stay in the exponent!', exprHtml: 'X<sup>3</sup>▯' },
+    { group: '2. Type f(X)', title: 'Type minus sign', key: 'minus', detail: 'Press − on the keypad.', exprHtml: 'X<sup>3</sup>−▯' },
+    { group: '2. Type f(X)', title: 'Type 4', key: 'n4', detail: 'Enter coefficient 4.', exprHtml: 'X<sup>3</sup>−4▯' },
+    { group: '2. Type f(X)', title: 'Activate ALPHA', key: 'alpha', detail: 'Tap ALPHA before the next X.', exprHtml: 'X<sup>3</sup>−4▯', modBadge: 'A' },
+    { group: '2. Type f(X)', title: 'Insert X', key: 'rparen', detail: 'Press ) to insert X.', exprHtml: 'X<sup>3</sup>−4X▯' },
+    { group: '2. Type f(X)', title: 'Type − 9', key: 'minus', detail: 'Enter minus before the constant.', exprHtml: 'X<sup>3</sup>−4X−▯' },
+    { group: '2. Type f(X)', title: 'Finish formula with 9', key: 'n9', detail: 'Your polynomial X³ − 4X − 9 is now saved!', exprHtml: 'X<sup>3</sup>−4X−9▯' },
+    { group: '3. Find Bracket', title: 'Press CALC for x = 2', key: 'calc', detail: 'Calculator prompts X? so you can test x = 2.', exprHtml: 'X? _' },
+    { group: '3. Find Bracket', title: 'Enter lower bound 2', key: 'n2', detail: 'Type 2 for the left endpoint.', exprHtml: 'X? 2' },
+    { group: '3. Find Bracket', title: 'Evaluate f(2)', key: 'equals', detail: 'f(2) = −9 (negative). Note sign −.', exprHtml: 'X<sup>3</sup>−4X−9', result: '−9' },
+    { group: '3. Find Bracket', title: 'Press CALC for x = 3', key: 'calc', detail: 'Press CALC again to test x = 3 without retyping!', exprHtml: 'X? 2' },
+    { group: '3. Find Bracket', title: 'Enter upper bound 3', key: 'n3', detail: 'Type 3 for the right endpoint.', exprHtml: 'X? 3' },
+    { group: '3. Find Bracket', title: 'Evaluate f(3)', key: 'equals', detail: 'f(3) = +6 (positive). Root lies in [2, 3]!', exprHtml: 'X<sup>3</sup>−4X−9', result: '6' },
+    { group: '4. Iter 1 (m=2.5)', title: 'Press CALC for midpoint', key: 'calc', detail: 'Midpoint m₁ = (2+3)/2 = 2.5.', exprHtml: 'X? 3' },
+    { group: '4. Iter 1 (m=2.5)', title: 'Type 2', key: 'n2', detail: 'Enter integer part 2.', exprHtml: 'X? 2' },
+    { group: '4. Iter 1 (m=2.5)', title: 'Type decimal point', key: 'dot', detail: 'Enter decimal point.', exprHtml: 'X? 2.' },
+    { group: '4. Iter 1 (m=2.5)', title: 'Type 5', key: 'n5', detail: 'Midpoint 2.5 ready.', exprHtml: 'X? 2.5' },
+    { group: '4. Iter 1 (m=2.5)', title: 'Evaluate f(2.5)', key: 'equals', detail: 'Press = → −27/8 (fraction mode). Tap S⇔D next for decimal!', exprHtml: 'X<sup>3</sup>−4X−9', result: '−27/8' },
+    { group: '4. Iter 1 (m=2.5)', title: 'Convert to decimal', key: 'sd', detail: 'S⇔D reveals −3.375 (< 0). Keep opposite-sign bracket [2.5, 3] and repeat CALC!', exprHtml: 'X<sup>3</sup>−4X−9', result: '−3.375' },
+  ],
 };
 
-const CASIO_IMAGE = 'https://www.casio.com/content/dam/casio/product-info/locales/in/en/calc/product/scientific/F/FX/FX9/fx-991ESPLUS-2/assets/fx-991ES_PLUS-2_F.png.transform/main-visual-sp/image.png';
+const NEWTON_WORKFLOW: TopicCalcWorkflow = {
+  subtitle: 'Use the Ans self-loop trick to compute x₁, x₂, x₃ in 5 seconds.',
+  equationLabel: 'f(x) = x³ − 4x − 9,  f′(x) = 3x² − 4,  x₀ = 2.5',
+  examTrick: 'Type x₀ = first so Ans holds x₀, enter Ans − f(Ans) ÷ f′(Ans), then just tap = repeatedly!',
+  steps: [
+    { group: '1. Store x₀', title: 'Clear screen', key: 'ac', detail: 'Press AC first.', exprHtml: '▯' },
+    { group: '1. Store x₀', title: 'Type 2', key: 'n2', detail: 'Enter initial guess x₀ = 2.5.', exprHtml: '2▯' },
+    { group: '1. Store x₀', title: 'Decimal', key: 'dot', detail: 'Type decimal point.', exprHtml: '2.▯' },
+    { group: '1. Store x₀', title: 'Type 5', key: 'n5', detail: 'Complete 2.5.', exprHtml: '2.5▯' },
+    { group: '1. Store x₀', title: 'Lock x₀ into Ans', key: 'equals', detail: 'Press = so Ans = 2.5.', exprHtml: '2.5', result: '2.5' },
+    { group: '2. Build Loop', title: 'Insert Ans', key: 'ans', detail: 'Start formula with xₙ (Ans).', exprHtml: 'Ans▯' },
+    { group: '2. Build Loop', title: 'Minus fraction', key: 'minus', detail: 'Subtract f(Ans)/f′(Ans).', exprHtml: 'Ans−▯' },
+    { group: '2. Build Loop', title: 'Open fraction □/□', key: 'fraction', detail: 'Fraction template keeps numerator & denominator crystal clear.', exprHtml: 'Ans−[▯/□]' },
+    { group: '2. Build Loop', title: 'Insert Ans³', key: 'ans', detail: 'Numerator starts with Ans.', exprHtml: 'Ans−[Ans▯/□]' },
+    { group: '2. Build Loop', title: 'Open power x^□', key: 'power', detail: 'Add exponent box.', exprHtml: 'Ans−[Ans<sup>▯</sup>/□]' },
+    { group: '2. Build Loop', title: 'Power 3', key: 'n3', detail: 'Enter 3.', exprHtml: 'Ans−[Ans<sup>3▯</sup>/□]' },
+    { group: '2. Build Loop', title: 'Exit superscript with ▶', key: 'replayRight', detail: 'Tap ▶ to leave the superscript!', exprHtml: 'Ans−[Ans<sup>3</sup>▯/□]' },
+    { group: '2. Build Loop', title: 'Complete numerator −4Ans−9', key: 'minus', detail: 'Enter − 4 Ans − 9.', exprHtml: 'Ans−[(Ans<sup>3</sup>−4Ans−9)/□]' },
+    { group: '2. Build Loop', title: 'Move down to denominator ▼', key: 'replayDown', detail: 'Press ▼ on Replay to drop into f′(Ans).', exprHtml: 'Ans−[(Ans<sup>3</sup>−4Ans−9)/3Ans<sup>2</sup>−4]' },
+    { group: '3. Iterate', title: 'Get x₁', key: 'equals', detail: 'x₁ = 2.7288... (press S⇔D if fraction shows).', exprHtml: 'Ans−f(Ans)/f′(Ans)', result: '2.72881' },
+    { group: '3. Iterate', title: 'Get x₂ (just press =)', key: 'equals', detail: 'Ans auto-updates to x₁! One press gives x₂ = 2.7068.', exprHtml: 'Ans−f(Ans)/f′(Ans)', result: '2.70680' },
+    { group: '3. Iterate', title: 'Get x₃ (converged!)', key: 'equals', detail: 'x₃ = 2.70653 → root accurate to 4 decimal places!', exprHtml: 'Ans−f(Ans)/f′(Ans)', result: '2.70653' },
+  ],
+};
 
-const KEY_HOTSPOTS: { id: KeyId; x: number; y: number; w: number; h: number }[] = [
-  { id: 'shift', x: 13, y: 39.2, w: 11, h: 4.2 },
-  { id: 'alpha', x: 27.5, y: 39.2, w: 11, h: 4.2 },
-  { id: 'replay', x: 50, y: 42.5, w: 25, h: 9 },
-  { id: 'mode', x: 73, y: 39.2, w: 11, h: 4.2 },
-  { id: 'on', x: 86.5, y: 39.2, w: 11, h: 4.2 },
-  { id: 'calc', x: 13, y: 48, w: 12, h: 4.3 },
-  { id: 'integral', x: 27.5, y: 48, w: 12, h: 4.3 },
-  { id: 'inverse', x: 73, y: 48, w: 12, h: 4.3 },
-  { id: 'logbase', x: 86.5, y: 48, w: 12, h: 4.3 },
-  { id: 'fraction', x: 13, y: 54, w: 12, h: 4.3 },
-  { id: 'sqrt', x: 27.5, y: 54, w: 12, h: 4.3 },
-  { id: 'square', x: 42.5, y: 54, w: 12, h: 4.3 },
-  { id: 'power', x: 57.5, y: 54, w: 12, h: 4.3 },
-  { id: 'log', x: 73, y: 54, w: 12, h: 4.3 },
-  { id: 'ln', x: 86.5, y: 54, w: 12, h: 4.3 },
-  { id: 'neg', x: 13, y: 60, w: 12, h: 4.3 },
-  { id: 'dms', x: 27.5, y: 60, w: 12, h: 4.3 },
-  { id: 'sin', x: 42.5, y: 60, w: 12, h: 4.3 },
-  { id: 'cos', x: 57.5, y: 60, w: 12, h: 4.3 },
-  { id: 'tan', x: 73, y: 60, w: 12, h: 4.3 },
-  { id: 'rcl', x: 13, y: 66, w: 12, h: 4.3 },
-  { id: 'eng', x: 27.5, y: 66, w: 12, h: 4.3 },
-  { id: 'lparen', x: 42.5, y: 66, w: 12, h: 4.3 },
-  { id: 'rparen', x: 57.5, y: 66, w: 12, h: 4.3 },
-  { id: 'sd', x: 73, y: 66, w: 12, h: 4.3 },
-  { id: 'memory', x: 86.5, y: 66, w: 12, h: 4.3 },
-  { id: 'n7', x: 16, y: 73, w: 14, h: 5.1 },
-  { id: 'n8', x: 34, y: 73, w: 14, h: 5.1 },
-  { id: 'n9', x: 52, y: 73, w: 14, h: 5.1 },
-  { id: 'del', x: 70, y: 73, w: 14, h: 5.1 },
-  { id: 'ac', x: 87, y: 73, w: 14, h: 5.1 },
-  { id: 'n4', x: 16, y: 80.5, w: 14, h: 5.1 },
-  { id: 'n5', x: 34, y: 80.5, w: 14, h: 5.1 },
-  { id: 'n6', x: 52, y: 80.5, w: 14, h: 5.1 },
-  { id: 'mul', x: 70, y: 80.5, w: 14, h: 5.1 },
-  { id: 'div', x: 87, y: 80.5, w: 14, h: 5.1 },
-  { id: 'n1', x: 16, y: 88, w: 14, h: 5.1 },
-  { id: 'n2', x: 34, y: 88, w: 14, h: 5.1 },
-  { id: 'n3', x: 52, y: 88, w: 14, h: 5.1 },
-  { id: 'plus', x: 70, y: 88, w: 14, h: 5.1 },
-  { id: 'minus', x: 87, y: 88, w: 14, h: 5.1 },
-  { id: 'n0', x: 16, y: 95.5, w: 14, h: 5.1 },
-  { id: 'dot', x: 34, y: 95.5, w: 14, h: 5.1 },
-  { id: 'comma', x: 52, y: 95.5, w: 14, h: 5.1 },
-  { id: 'ans', x: 70, y: 95.5, w: 14, h: 5.1 },
-  { id: 'equals', x: 87, y: 95.5, w: 14, h: 5.1 },
-];
+const SECANT_WORKFLOW: TopicCalcWorkflow = {
+  subtitle: 'Switch to Radians if trig appears, then evaluate f(x) and secant update accurately.',
+  equationLabel: 'f(x) = x·sin(x) − 3·cos(x) = 0 (Radians Mode!)',
+  examTrick: 'Always verify the small R icon at the top of your LCD before typing sin/cos/tan in numerical methods.',
+  defaultAngle: 'R',
+  steps: [
+    { group: '1. Radians Check', title: 'Open Setup', key: 'shift', detail: 'Press SHIFT before MODE SETUP.', exprHtml: '▯', modBadge: 'S', angleMode: 'D' },
+    { group: '1. Radians Check', title: 'Select SETUP menu', key: 'mode', detail: 'Menu shows 3:Deg 4:Rad.', exprHtml: '1:MthIO 4:Rad', modBadge: 'S', angleMode: 'D' },
+    { group: '1. Radians Check', title: 'Switch to 4:Rad', key: 'n4', detail: 'Press 4 → notice small R indicator turns on!', exprHtml: '▯', angleMode: 'R' },
+    { group: '2. Test f(X)', title: 'Enter ALPHA for X', key: 'alpha', detail: 'Prepare X·sin(X) − 3·cos(X).', exprHtml: '▯', modBadge: 'A', angleMode: 'R' },
+    { group: '2. Test f(X)', title: 'Insert X', key: 'rparen', detail: 'Press ) for X.', exprHtml: 'X▯', angleMode: 'R' },
+    { group: '2. Test f(X)', title: 'Open sin(', key: 'sin', detail: 'Calculator opens sin( automatically.', exprHtml: 'Xsin(▯', angleMode: 'R' },
+    { group: '2. Test f(X)', title: 'Close argument & finish', key: 'rparen', detail: 'Type X ) − 3 cos( X ) before pressing CALC.', exprHtml: 'Xsin(X)−3cos(X)', angleMode: 'R' },
+    { group: '3. Secant Eval', title: 'Use CALC at x₁ = 1.2', key: 'calc', detail: 'Type 1.2 then = to compute f(1.2) = 0.0315.', exprHtml: 'Xsin(X)−3cos(X)', result: '0.03148', angleMode: 'R' },
+  ],
+};
 
-function PhysicalCalculator({ activeKey, screen }: { activeKey: KeyId | null; screen: string }) {
+const INTEGRATION_WORKFLOW: TopicCalcWorkflow = {
+  subtitle: 'Auto-generate the entire y₀..yₙ table via TABLE mode + verify ∫ directly!',
+  equationLabel: '∫₀¹ 1 / (1 + x²) dx  with n = 4 (h = 0.25)',
+  examTrick: 'Use MODE → 7: TABLE with Step = h to copy the full table in seconds, then check your final sum with the ∫□ key!',
+  steps: [
+    { group: '1. Table Mode', title: 'Press MODE', key: 'mode', detail: 'Open calculator modes menu.', exprHtml: '1:COMP  7:TABLE' },
+    { group: '1. Table Mode', title: 'Choose 7: TABLE', key: 'n7', detail: 'Calculator prompts f(X)=.', exprHtml: 'f(X)= ▯' },
+    { group: '1. Table Mode', title: 'Open fraction □/□', key: 'fraction', detail: 'Build 1 / (1 + X²).', exprHtml: 'f(X)= [▯/□]' },
+    { group: '1. Table Mode', title: 'Type 1 ÷ (1 + X²)', key: 'n1', detail: 'Press 1, ▼ down arrow, 1 + ALPHA ) x² =.', exprHtml: 'f(X)= 1/(1+X²)' },
+    { group: '1. Table Mode', title: 'Confirm bounds 0, 1, Step 0.25', key: 'equals', detail: 'Enter Start=0 =, End=1 =, Step=0.25 = → reads all y₀..y₄ values!', exprHtml: 'X=0 → 1 | 0.25 → 0.9412', result: 'TABLE READY' },
+    { group: '2. Verify Integral', title: 'Return to 1: COMP mode', key: 'mode', detail: 'Press MODE → 1, then press ∫□ to cross-check exact area!', exprHtml: '∫₀¹ 1/(1+X²) dx', angleMode: 'R' },
+    { group: '2. Verify Integral', title: 'Use ∫□ template', key: 'integral', detail: 'Enter integrand 1/(1+X²) and limits 0 to 1, then =.', exprHtml: '∫₀¹ (1/(1+X²))dx', result: '0.785398' },
+  ],
+};
+
+const WORKFLOW_BY_TOPIC: Record<string, TopicCalcWorkflow> = {
+  bisection: BISECTION_WORKFLOW,
+  'newton-raphson': NEWTON_WORKFLOW,
+  secant: SECANT_WORKFLOW,
+  'simpson-newton-cotes': INTEGRATION_WORKFLOW,
+  romberg: INTEGRATION_WORKFLOW,
+  'gauss-quadrature': INTEGRATION_WORKFLOW,
+};
+
+export function hasCalculatorGuide(topicId: string): boolean {
+  return topicId in WORKFLOW_BY_TOPIC;
+}
+
+export function getCalculatorSubtitle(topicId: string): string {
   return (
-    <div className="relative mx-auto w-full max-w-[310px]">
-      <div className="relative aspect-[0.48/1] w-full overflow-hidden rounded-[18px] bg-[#181818] shadow-[0_12px_28px_rgba(0,0,0,0.24)]">
-        <img src={CASIO_IMAGE} alt="Casio fx-991ES PLUS 2nd edition calculator" className="absolute inset-0 h-full w-full object-contain" />
-        <div className="pointer-events-none absolute left-[9%] top-[15.5%] flex h-[14%] w-[82%] items-center justify-end overflow-hidden rounded-[3px] px-[3%]">
-          <span className="max-w-full overflow-hidden text-right font-mono text-[clamp(7px,1.15vw,11px)] font-semibold leading-tight text-[#253426]">{screen || '0'}</span>
+    WORKFLOW_BY_TOPIC[topicId]?.subtitle ||
+    'Step-by-step Casio fx-991ES PLUS (2nd Ed.) keystrokes.'
+  );
+}
+
+/**
+ * Interactive Casio fx-991ES PLUS (2nd Edition) hardware + Natural-V.P.A.M. LCD walkthrough.
+ */
+export function CalculatorGuide({ topicId }: { topicId: string }) {
+  const workflow = WORKFLOW_BY_TOPIC[topicId];
+  const [stepIdx, setStepIdx] = useState(0);
+  const [autoPlay, setAutoPlay] = useState(false);
+
+  useEffect(() => {
+    setStepIdx(0);
+    setAutoPlay(false);
+  }, [topicId]);
+
+  const steps = workflow?.steps ?? [];
+  const safeIdx = Math.min(stepIdx, Math.max(steps.length - 1, 0));
+  const step = steps[safeIdx];
+
+  useEffect(() => {
+    if (!autoPlay || steps.length === 0) return;
+    const timer = window.setInterval(() => {
+      setStepIdx((prev) => {
+        if (prev >= steps.length - 1) {
+          setAutoPlay(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 1150);
+    return () => window.clearInterval(timer);
+  }, [autoPlay, steps.length]);
+
+  const groups = useMemo(() => {
+    const out: string[] = [];
+    for (const s of steps) {
+      if (!out.includes(s.group)) out.push(s.group);
+    }
+    return out;
+  }, [steps]);
+
+  if (!workflow || !step) return null;
+
+  const angleMode = step.angleMode || workflow.defaultAngle || 'D';
+
+  const handleKeyTap = (id: KeyId) => {
+    if (id === step.key && safeIdx < steps.length - 1) {
+      setAutoPlay(false);
+      setStepIdx((prev) => prev + 1);
+    } else if (id === 'ac') {
+      setAutoPlay(false);
+      setStepIdx(0);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="font-grotesk text-sm sm:text-base font-bold text-[var(--ink-primary)]">
+              Casio fx-991ES PLUS (2nd Edition)
+            </h4>
+            <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--accent)]">
+              Official Layout
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs sm:text-sm text-[var(--ink-muted)]">
+            {workflow.subtitle}
+          </p>
         </div>
-        {KEY_HOTSPOTS.map((key, index) => (
-          <div key={key.id + '-' + index} className={`pointer-events-none absolute rounded-[7px] transition-all duration-200 ${activeKey === key.id ? 'z-10 scale-[0.94] border-2 border-orange-300 bg-orange-400/65 shadow-[0_0_0_3px_rgba(249,115,22,0.42),0_0_18px_rgba(249,115,22,0.8)]' : ''}`} style={{ left: `${key.x - key.w / 2}%`, top: `${key.y - key.h / 2}%`, width: `${key.w}%`, height: `${key.h}%` }} />
-        ))}
+
+        <span className="font-mono text-xs font-semibold text-[var(--converged)] bg-[var(--converged-soft)] border border-[var(--converged-border)] px-2.5 py-1 rounded-md">
+          {workflow.equationLabel}
+        </span>
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-[9px] text-[var(--ink-muted)]">
-        <span>Official Casio product image</span><span className="font-semibold text-orange-500">Orange = active key</span>
+
+      {/* Main Responsive Two-Column Workbench (Stacked cleanly on phones, Side-by-Side on md+) */}
+      <div className="grid grid-cols-1 md:grid-cols-[235px_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)] gap-5 p-4 sm:p-5 items-start">
+        {/* Left: Pixel-Calibrated Physical Calculator */}
+        <div className="mx-auto w-full max-w-[235px] lg:max-w-[260px] shrink-0 space-y-2">
+          <div className="relative aspect-[527/1101] w-full select-none drop-shadow-[0_14px_24px_rgba(0,0,0,0.28)]">
+            <img
+              src={CASIO_IMAGE}
+              alt="Casio fx-991ES PLUS 2nd Edition scientific calculator"
+              className="absolute inset-0 h-full w-full object-fill pointer-events-none"
+              draggable={false}
+            />
+
+            {/* Authentic Dot-Matrix LCD Overlay inside hardware screen frame */}
+            <div
+              className="pointer-events-none absolute left-[11.2%] top-[16.3%] w-[77.6%] h-[13.7%] rounded-[3px] flex flex-col justify-between px-[5%] py-[3.5%] text-[#1d2b1f] overflow-hidden"
+              style={{
+                backgroundImage:
+                  'radial-gradient(rgba(29,43,31,0.06) 0.5px, transparent 0.5px)',
+                backgroundSize: '3px 3px',
+              }}
+            >
+              {/* Status Bar */}
+              <div className="flex items-center justify-between text-[8px] sm:text-[9px] font-mono font-bold tracking-wider leading-none opacity-85">
+                <div className="flex items-center gap-1">
+                  {step.modBadge && (
+                    <span className="bg-[#1d2b1f] text-[#cfe3e4] px-[3px] py-[0.5px] rounded-[1px] text-[7.5px]">
+                      {step.modBadge}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="border border-[#1d2b1f]/70 px-[3px] leading-tight text-[7.5px]">
+                    {angleMode}
+                  </span>
+                  <span>Math</span>
+                </div>
+              </div>
+
+              {/* Textbook Input Expression */}
+              <div
+                className="font-mono text-[10.5px] sm:text-[12px] font-semibold leading-snug tracking-tight truncate"
+                dangerouslySetInnerHTML={{ __html: step.exprHtml }}
+              />
+
+              {/* Right-Aligned Evaluation Output */}
+              <div className="text-right font-mono text-[12px] sm:text-[14px] font-bold leading-none tabular-nums min-h-[14px]">
+                {step.result ?? ''}
+              </div>
+            </div>
+
+            {/* Pixel-Accurate Button Hotspots (Interactive!) */}
+            {KEY_HOTSPOTS.map((k) => {
+              const isTarget = step.key === k.id;
+              return (
+                <button
+                  key={k.id}
+                  type="button"
+                  onClick={() => handleKeyTap(k.id)}
+                  title={
+                    isTarget
+                      ? `Press ${KEY_LABELS[k.id]} (Next Step)`
+                      : KEY_LABELS[k.id]
+                  }
+                  aria-label={`Calculator key ${KEY_LABELS[k.id]}`}
+                  className={`absolute transition-all duration-150 ${
+                    k.round ? 'rounded-full' : 'rounded-[6px]'
+                  } ${
+                    isTarget
+                      ? 'z-20 border-2 border-amber-300 bg-orange-500/45 shadow-[0_0_0_3px_rgba(249,115,22,0.45),0_0_18px_rgba(249,115,22,0.85)] animate-pulse cursor-pointer scale-[1.03]'
+                      : 'z-10 border border-transparent hover:border-white/25 hover:bg-white/10 cursor-pointer'
+                  }`}
+                  style={{
+                    left: `${k.x - k.w / 2}%`,
+                    top: `${k.y - k.h / 2}%`,
+                    width: `${k.w}%`,
+                    height: `${k.h}%`,
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          <p className="text-center text-[11px] font-mono text-[var(--ink-muted)]">
+            Tip: Tap the glowing button directly on the calculator!
+          </p>
+        </div>
+
+        {/* Right: Step Instructions, Key Sequence Strip & Controls */}
+        <div className="min-w-0 space-y-4">
+          {/* Exam Power Trick Callout */}
+          <div className="rounded-lg border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-[13px] text-[var(--ink-primary)]">
+            <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+            <span>
+              <strong className="font-semibold">Exam Shortcut:</strong> {workflow.examTrick}
+            </span>
+          </div>
+
+          {/* Current Action Card */}
+          <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-elevated)] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+                Step {safeIdx + 1} / {steps.length} &middot; {step.group}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1 font-mono text-xs font-bold text-[var(--accent-ink)] shadow-xs">
+                Press: {KEY_LABELS[step.key]}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              <h5 className="font-grotesk text-base sm:text-lg font-bold text-[var(--ink-primary)]">
+                {step.title}
+              </h5>
+              <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
+                {step.detail}
+              </p>
+            </div>
+
+            {/* Playback Controls */}
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                disabled={safeIdx === 0}
+                onClick={() => {
+                  setAutoPlay(false);
+                  setStepIdx((i) => Math.max(0, i - 1));
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--accent)] disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                Prev key
+              </button>
+
+              <button
+                type="button"
+                disabled={safeIdx >= steps.length - 1}
+                onClick={() => {
+                  setAutoPlay(false);
+                  setStepIdx((i) => Math.min(steps.length - 1, i + 1));
+                }}
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] text-xs font-semibold disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              >
+                Next key
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (safeIdx >= steps.length - 1 && !autoPlay) {
+                    setStepIdx(0);
+                    setAutoPlay(true);
+                  } else {
+                    setAutoPlay((p) => !p);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--accent)] transition-colors"
+              >
+                {autoPlay ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {autoPlay ? 'Pause' : 'Auto play'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAutoPlay(false);
+                  setStepIdx(0);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors ml-auto"
+                title="Reset keystrokes"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Reset
+              </button>
+            </div>
+          </div>
+
+          {/* Phase Jump Pills & Clickable Key Timeline */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {groups.map((g) => {
+                const firstIdx = steps.findIndex((s) => s.group === g);
+                const isActiveGroup = step.group === g;
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => {
+                      setAutoPlay(false);
+                      setStepIdx(firstIdx);
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-xs font-mono font-semibold transition-colors ${
+                      isActiveGroup
+                        ? 'bg-[var(--ink-primary)] text-[var(--bg-workspace)]'
+                        : 'bg-[var(--bg-elevated)] border border-[var(--border-main)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {g}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 p-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]">
+              {steps.map((s, idx) => {
+                const current = idx === safeIdx;
+                const done = idx < safeIdx;
+                return (
+                  <button
+                    key={`${s.key}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setAutoPlay(false);
+                      setStepIdx(idx);
+                    }}
+                    className={`px-2 py-1 rounded text-[11px] font-mono font-semibold transition-all ${
+                      current
+                        ? 'bg-orange-500 text-white ring-2 ring-orange-400/50 scale-105'
+                        : done
+                        ? 'bg-[var(--converged-soft)] text-[var(--converged)] border border-[var(--converged-border)]'
+                        : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border border-[var(--border-subtle)] hover:border-[var(--ink-muted)]'
+                    }`}
+                  >
+                    {KEY_LABELS[s.key]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  );
-}
-
-const ITERATION_ROWS = [
-  { i: '1', a: '2', b: '3', fa: '−9', fb: '6', c: '2.5', fc: '−3.375', next: '[2.5, 3]', reveal: 6 },
-  { i: '2', a: '2.5', b: '3', fa: '−3.375', fb: '6', c: '2.75', fc: '0.796875', next: '[2.5, 2.75]', reveal: 10 },
-  { i: '3', a: '2.5', b: '2.75', fa: '−3.375', fb: '0.796875', c: '2.625', fc: '−1.412109375', next: '[2.625, 2.75]', reveal: 14 },
-  { i: '4', a: '2.625', b: '2.75', fa: '−1.412109375', fb: '0.796875', c: '2.6875', fc: '−0.339111328125', next: '[2.6875, 2.75]', reveal: 18 },
-  { i: '5', a: '2.6875', b: '2.75', fa: '−0.339111328125', fb: '0.796875', c: '2.71875', fc: '0.220916748046875', next: '[2.6875, 2.71875]', reveal: 22 },
-];
-
-function BisectionTable({ stepIndex, keyIndex }: { stepIndex: number; keyIndex: number }) {
-  const visible = ITERATION_ROWS.filter((row) => {
-    if (stepIndex > row.reveal) return true;
-    if (stepIndex < row.reveal) return false;
-    const revealStep = BISECTION_STEPS[row.reveal];
-    return revealStep.kind === 'calculator' && keyIndex >= revealStep.keys.length - 1;
-  });
-  return (
-    <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-2.5 sm:p-3">
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent)]">Working table</p><h4 className="text-sm font-bold text-[var(--ink-primary)]">Bisection iterations</h4></div>
-        <span className="font-mono text-[10px] text-[var(--ink-muted)]">{visible.length}/5 rows calculated</span>
-      </div>
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full min-w-[760px] text-left text-[11px]">
-          <thead><tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]"><th className="px-2 py-2">i</th><th className="px-2 py-2">a</th><th className="px-2 py-2">b</th><th className="px-2 py-2">f(a)</th><th className="px-2 py-2">f(b)</th><th className="px-2 py-2">c</th><th className="px-2 py-2">f(c)</th><th className="px-2 py-2">New interval</th></tr></thead>
-          <tbody>
-            {visible.map((row) => <tr key={row.i} className="border-b border-[var(--border-subtle)] last:border-0"><td className="px-2 py-2 font-mono">{row.i}</td><td className="px-2 py-2 font-mono">{row.a}</td><td className="px-2 py-2 font-mono">{row.b}</td><td className="px-2 py-2 font-mono">{row.fa}</td><td className="px-2 py-2 font-mono">{row.fb}</td><td className="px-2 py-2 font-mono font-bold text-[var(--ink-primary)]">{row.c}</td><td className="px-2 py-2 font-mono">{row.fc}</td><td className="px-2 py-2 font-mono text-[var(--converged)]">{row.next}</td></tr>)}
-            {visible.length === 0 && <tr><td colSpan={8} className="px-2 py-5 text-center text-[var(--ink-muted)]">The table will fill as each midpoint and function value is calculated.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      <div className="space-y-1.5 md:hidden">
-        {visible.map((row) => <div key={row.i} className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2">
-          <div className="mb-2 flex items-center justify-between"><span className="text-xs font-bold text-[var(--ink-primary)]">Iteration {row.i}</span><span className="font-mono text-[10px] text-[var(--converged)]">{row.next}</span></div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]"><span className="text-[var(--ink-muted)]">a = <b className="font-mono text-[var(--ink-primary)]">{row.a}</b></span><span className="text-[var(--ink-muted)]">b = <b className="font-mono text-[var(--ink-primary)]">{row.b}</b></span><span className="text-[var(--ink-muted)]">f(a) = <b className="font-mono text-[var(--ink-primary)]">{row.fa}</b></span><span className="text-[var(--ink-muted)]">f(b) = <b className="font-mono text-[var(--ink-primary)]">{row.fb}</b></span><span className="text-[var(--ink-muted)]">c = <b className="font-mono text-[var(--ink-primary)]">{row.c}</b></span><span className="text-[var(--ink-muted)]">f(c) = <b className="font-mono text-[var(--ink-primary)]">{row.fc}</b></span></div>
-        </div>)}
-        {visible.length === 0 && <p className="py-4 text-center text-xs text-[var(--ink-muted)]">Your iteration rows appear here as you work through the example.</p>}
-      </div>
-    </section>
-  );
-}
-
-export function CalculatorGuide({ topicId }: { topicId: string }) {
-  const [modelId, setModelId] = useState('fx-991es-plus-2');
-  const [stepIndex, setStepIndex] = useState(0);
-  const [keyIndex, setKeyIndex] = useState(-1);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [autoWalk, setAutoWalk] = useState(false);
-  const [storageReady, setStorageReady] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem('calcmethods-calculator-model');
-      if (saved && MODELS.some((model) => model.id === saved)) setModelId(saved === 'fx-991es-plus-original' ? 'fx-991es-plus-2' : saved);
-    } catch {}
-    setStorageReady(true);
-  }, []);
-
-  const selectedModel = useMemo(() => MODELS.find((model) => model.id === modelId) ?? MODELS[0], [modelId]);
-  const step = BISECTION_STEPS[stepIndex];
-  const isCalculatorStep = step.kind === 'calculator';
-  const activeKey = isCalculatorStep && keyIndex >= 0 ? step.keys[Math.min(keyIndex, step.keys.length - 1)] : null;
-  const screen = isCalculatorStep
-    ? keyIndex >= step.keys.length - 1
-      ? step.result
-      : keyIndex >= 0
-        ? step.keys.slice(0, keyIndex + 1).reduce((value, key) => key === 'ac' ? '' : value + (KEY_INPUT[key] ?? ''), '') || '0'
-        : 'Ready'
-    : 'Ready';
-
-  useEffect(() => {
-    if (!isPlaying || !isCalculatorStep) return;
-    if (keyIndex >= step.keys.length - 1) {
-      const done = window.setTimeout(() => setIsPlaying(false), 650);
-      return () => window.clearTimeout(done);
-    }
-    const timer = window.setTimeout(() => setKeyIndex((index) => index + 1), 900);
-    return () => window.clearTimeout(timer);
-  }, [isPlaying, isCalculatorStep, keyIndex, step]);
-
-  useEffect(() => {
-    if (!autoWalk) return;
-    if (stepIndex >= BISECTION_STEPS.length - 1) {
-      setAutoWalk(false);
-      return;
-    }
-    if (isCalculatorStep) {
-      if (keyIndex < 0) {
-        setKeyIndex(0);
-        setIsPlaying(true);
-        return;
-      }
-      if (isPlaying || keyIndex < step.keys.length - 1) return;
-      const timer = window.setTimeout(() => {
-        setStepIndex((index) => Math.min(BISECTION_STEPS.length - 1, index + 1));
-        setKeyIndex(-1);
-      }, 1400);
-      return () => window.clearTimeout(timer);
-    }
-    const timer = window.setTimeout(() => {
-      setStepIndex((index) => Math.min(BISECTION_STEPS.length - 1, index + 1));
-      setKeyIndex(-1);
-    }, 2600);
-    return () => window.clearTimeout(timer);
-  }, [autoWalk, stepIndex, isCalculatorStep, keyIndex, isPlaying, step]);
-
-  const goToStep = (next: number) => {
-    setAutoWalk(false);
-    setIsPlaying(false);
-    setKeyIndex(-1);
-    setStepIndex(Math.max(0, Math.min(BISECTION_STEPS.length - 1, next)));
-  };
-  const playKeys = () => {
-    if (!isCalculatorStep) return;
-    setKeyIndex(0);
-    setIsPlaying(true);
-  };
-  const changeModel = (nextId: string) => {
-    setModelId(nextId);
-    setAutoWalk(false);
-    setKeyIndex(-1);
-    setIsPlaying(false);
-    try { window.localStorage.setItem('calcmethods-calculator-model', nextId); } catch {}
-  };
-
-  if (topicId !== 'bisection') {
-    return (
-      <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h3 className="font-grotesk text-base font-bold text-[var(--ink-primary)]">Scientific calculator · guided solution</h3><p className="mt-1 text-sm text-[var(--ink-muted)]">Your selected model is saved for the next topic.</p></div>
-          <select value={modelId} onChange={(event) => changeModel(event.target.value)} className="max-w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)]">{MODELS.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select>
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section className="overflow-hidden rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)]">
-      <div className="border-b border-[var(--border-subtle)] p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Calculator className="h-5 w-5" /></div>
-            <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Learn by doing</p><h3 className="font-grotesk text-lg font-bold text-[var(--ink-primary)] sm:text-xl">Solve Bisection with your calculator</h3><p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--ink-muted)]">Follow each calculation as the calculator, working table, and explanation update together.</p></div>
-          </div>
-          <div className="sm:min-w-[245px]">
-            <label htmlFor="calculator-model" className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Calculator model</label>
-            <select id="calculator-model" value={modelId} onChange={(event) => changeModel(event.target.value)} className="w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)]">{MODELS.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select>
-            <p className="mt-1 text-[10px] text-[var(--ink-muted)]">{storageReady ? 'Saved on this device.' : 'Loading…'}</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-[minmax(112px,0.36fr)_minmax(0,0.64fr)] items-start gap-2.5 p-2.5 sm:gap-4 sm:p-4 xl:grid-cols-[minmax(220px,270px)_minmax(0,1fr)]">
-        <aside className="row-span-2 flex min-w-0 flex-col items-center gap-2 xl:sticky xl:top-3 xl:self-start">
-          <div className="hidden w-full items-center justify-between gap-2 xl:flex"><span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">fx-991ES PLUS · 2nd edition</span></div>
-          {selectedModel.ready ? <PhysicalCalculator activeKey={activeKey} screen={screen} /> : <div className="rounded-xl border border-dashed border-[var(--border-main)] p-3 text-center text-[10px] text-[var(--ink-muted)]">{selectedModel.note}</div>}
-        </aside>
-        <div className="flex min-h-[330px] min-w-0 flex-col space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-1.5"><span className="hidden rounded-full bg-[var(--bg-subtle)] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] sm:inline-flex">{selectedModel.family}</span><span className="font-mono text-[9px] tabular-nums text-[var(--ink-muted)]">Step {stepIndex + 1}/{BISECTION_STEPS.length}</span><button type="button" onClick={() => { setAutoWalk((value) => !value); setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] px-2 py-1.5 text-[9px] font-bold text-[var(--ink-secondary)]">{autoWalk ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}{autoWalk ? 'Stop' : 'Auto'}</button></div>
-          <div className="h-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]"><div className="h-full rounded-full bg-[var(--accent)] transition-all duration-300" style={{ width: `${((stepIndex + 1) / BISECTION_STEPS.length) * 100}%` }} /></div>
-          <section className="min-w-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 sm:rounded-xl sm:p-3">
-            <div className="flex items-center justify-between gap-1"><span className="text-[8px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">{step.kind === 'calculator' ? 'Calculator action' : step.kind === 'finish' ? 'Final answer' : step.kind === 'decision' ? 'Reasoning' : 'Work it out'}</span>{step.kind === 'calculator' && <span className="font-mono text-[8px] text-[var(--ink-muted)]">{Math.max(0, keyIndex + 1)}/{step.keys.length}</span>}</div>
-            <h4 className="mt-1 font-grotesk text-sm font-bold leading-snug text-[var(--ink-primary)] sm:text-base">{step.title}</h4><p className="mt-1 text-[10px] leading-relaxed text-[var(--ink-secondary)] sm:text-xs">{step.body}</p>
-            {step.kind !== 'calculator' && step.math && <div className="mt-2 break-words rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 font-mono text-[10px] font-semibold text-[var(--ink-primary)] sm:text-xs">{step.math}</div>}
-            {step.kind !== 'calculator' && step.interval && <p className="mt-1 text-[9px] font-bold text-[var(--converged)]">{step.interval}</p>}
-            {step.kind === 'calculator' && <div className="mt-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5"><p className="text-[8px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Enter</p><p className="mt-1 break-words font-mono text-[10px] text-[var(--ink-primary)]">{step.expression}</p><p className="mt-1 text-[9px] text-[var(--ink-muted)]">Expected: <strong className="font-mono text-[var(--ink-primary)]">{step.resultLabel} = {step.result}</strong></p></div>}
-            {step.kind === 'calculator' && <div className="mt-2 flex flex-wrap gap-1">{step.keys.map((key, index) => <span key={index} className={`rounded border px-1 py-0.5 font-mono text-[8px] font-bold ${index === keyIndex ? 'border-orange-500 bg-orange-400 text-black' : index < keyIndex ? 'border-[var(--converged-border)] bg-[var(--converged-soft)] text-[var(--converged)]' : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'}`}>{KEY_LABELS[key]}</span>)}</div>}
-            {step.kind === 'calculator' && <div className="mt-2 flex flex-wrap gap-1"><button type="button" onClick={() => { setAutoWalk(false); playKeys(); }} className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-1.5 text-[9px] font-bold text-white"><Play className="h-3 w-3" /> Replay</button><button type="button" onClick={() => { setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-1 rounded-md border border-[var(--border-main)] px-2 py-1.5 text-[9px] font-semibold text-[var(--ink-secondary)]"><RotateCcw className="h-3 w-3" /> Reset</button></div>}
-            {step.kind !== 'calculator' && <p className="mt-1.5 text-[9px] text-[var(--ink-muted)]">Use the result to update the iteration table.</p>}
-          </section>
-          <div className="mt-auto flex min-h-[44px] items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
-            <button type="button" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--border-main)] px-2 py-2 text-[10px] font-semibold text-[var(--ink-secondary)] disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /> Previous</button>
-            <button type="button" onClick={() => goToStep(stepIndex + 1)} disabled={stepIndex === BISECTION_STEPS.length - 1} className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-[var(--accent)] px-2 py-2 text-[10px] font-bold text-white disabled:opacity-40">Next step <ChevronRight className="h-3.5 w-3.5" /></button>
-          </div>
-        </div>
-        <div className="col-span-2 min-w-0 xl:col-span-1 xl:col-start-2"><BisectionTable stepIndex={stepIndex} keyIndex={keyIndex} /></div>
-
-      </div>
-
-    </section>
   );
 }

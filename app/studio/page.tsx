@@ -11,7 +11,11 @@ import { InteractiveVisualizer } from '../../components/InteractiveVisualizer';
 import { DerivationDrawer } from '../../components/DerivationDrawer';
 import { PYQCarousel } from '../../components/PYQCarousel';
 import { ExamSolverTable } from '../../components/ExamSolverTable';
-import { CalculatorGuide } from '../../components/CalculatorGuide';
+import {
+  CalculatorGuide,
+  getCalculatorSubtitle,
+  hasCalculatorGuide,
+} from '../../components/CalculatorGuide';
 import { MockExamSimulator } from '../../components/MockExamSimulator';
 import { LinearAlgebraLab } from '../../components/LinearAlgebraLab';
 import { OdePdeLab } from '../../components/OdePdeLab';
@@ -46,27 +50,33 @@ import {
 
 type StudioTab = 'methods' | 'pyqs' | 'notes' | 'mock';
 
-/** Keeps the full desktop learning workspace while making secondary sections opt-in on phones. */
+/** Keeps the core workspace open while optionally collapsing secondary sections on mobile. */
 function LearningSection({
   title,
   description,
   children,
   defaultOpen = true,
+  collapseOnMobile = false,
 }: {
   title: string;
   description: string;
   children: React.ReactNode;
   defaultOpen?: boolean;
+  collapseOnMobile?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   useEffect(() => {
+    if (!collapseOnMobile) {
+      setIsOpen(defaultOpen);
+      return;
+    }
     const mobile = window.matchMedia('(max-width: 767px)');
     setIsOpen(defaultOpen && !mobile.matches);
     const update = (event: MediaQueryListEvent) => setIsOpen(defaultOpen && !event.matches);
     mobile.addEventListener('change', update);
     return () => mobile.removeEventListener('change', update);
-  }, [defaultOpen]);
+  }, [defaultOpen, collapseOnMobile]);
 
   return (
     <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
@@ -620,23 +630,9 @@ function StudioWorkspace() {
                 </div>
               </section>
 
-              {/* Exam-ready answers stay near the top for revision sessions. */}
-              <ExamSolverTable
-                recallCard={activeTopic.recallCard}
-                examSteps={activeGuide?.examSteps || []}
-              />
-
-              <LearningSection
-                title="Solve with your calculator"
-                description="Optional key-by-key calculator walkthrough for the Bisection Method."
-                defaultOpen={false}
-              >
-                <CalculatorGuide topicId={activeTopic.id} />
-              </LearningSection>
-
               <LearningSection
                 title="Interactive visual lab"
-                description="Explore the method with a graph or simulator. Open this when you want to see the mathematics in action."
+                description="Explore the method visually with a live graph or simulator."
               >
               {activeTopic.visualizerType === 'linear-algebra' ? (
                 <LinearAlgebraLab initialMode={getLinearAlgebraMode(activeTopic.id)} />
@@ -656,9 +652,26 @@ function StudioWorkspace() {
               )}
               </LearningSection>
 
+              {hasCalculatorGuide(activeTopic.id) && (
+                <LearningSection
+                  title="Solve with your calculator (Casio fx-991ES PLUS 2nd Ed.)"
+                  description={getCalculatorSubtitle(activeTopic.id)}
+                  defaultOpen={false}
+                >
+                  <CalculatorGuide topicId={activeTopic.id} />
+                </LearningSection>
+              )}
+
+              {/* Exam-ready solving steps & quick recall without repeating the formula box. */}
+              <ExamSolverTable
+                recallCard={activeTopic.recallCard}
+                examSteps={activeGuide?.examSteps || []}
+                hideFormula
+              />
+
               <LearningSection
                 title="Understand the concept"
-                description="Plain-language theory and key points. Use this after reviewing the definition and formula."
+                description="Plain-language theory and key points. Use this alongside the definition and interactive graph."
               >
               <div className="space-y-4">
                 <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
@@ -730,6 +743,7 @@ function StudioWorkspace() {
               <LearningSection
                 title="Video tutorials"
                 description="Optional external explanations for another way of understanding this topic."
+                collapseOnMobile
               >
                 <VideoLectureCard
                   videos={activeGuide?.videos || []}

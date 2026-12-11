@@ -9,13 +9,18 @@ import { BookmarkCheck, ClipboardList } from 'lucide-react';
 interface ExamSolverTableProps {
   recallCard: RecallCard;
   examSteps: string[];
+  hideFormula?: boolean;
 }
 
 /**
  * Exam Answer-Sheet Recipe + 30-Second Recall Card:
  * Shows beginners the exact numbered steps to write on an exam sheet.
  */
-export function ExamSolverTable({ recallCard, examSteps }: ExamSolverTableProps) {
+export function ExamSolverTable({
+  recallCard,
+  examSteps,
+  hideFormula = false,
+}: ExamSolverTableProps) {
   return (
     <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
@@ -52,9 +57,11 @@ export function ExamSolverTable({ recallCard, examSteps }: ExamSolverTableProps)
         </div>
       )}
 
-      <div className="px-4 py-3 rounded-md bg-[var(--formula-bg)] border border-[var(--border-subtle)] flex items-center justify-center overflow-x-auto text-[var(--formula-ink)]">
-        <MathView math={recallCard.formulaTex} block />
-      </div>
+      {!hideFormula && (
+        <div className="px-4 py-3 rounded-md bg-[var(--formula-bg)] border border-[var(--border-subtle)] flex items-center justify-center overflow-x-auto text-[var(--formula-ink)]">
+          <MathView math={recallCard.formulaTex} block />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-[15px]">
         <div className="p-4 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] space-y-1.5">
