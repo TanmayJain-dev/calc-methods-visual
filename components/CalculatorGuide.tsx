@@ -7,7 +7,7 @@ type KeyId =
   | 'shift' | 'alpha' | 'mode' | 'on' | 'replay' | 'del' | 'ac'
   | 'fraction' | 'sqrt' | 'square' | 'power' | 'log' | 'ln' | 'sin' | 'cos' | 'tan'
   | 'lparen' | 'rparen' | 'comma' | 'div' | 'mul' | 'minus' | 'plus' | 'equals'
-  | 'n0' | 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' | 'n7' | 'n8' | 'n9' | 'dot';
+  | 'n0' | 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' | 'n7' | 'n8' | 'n9' | 'dot' | 'neg';
 
 type KeyDef = { id: KeyId; label: string; sub?: string; tone?: 'function' | 'control' | 'operator' | 'number' };
 
@@ -20,6 +20,8 @@ const KEY_ROWS: KeyDef[][] = [
   ],
   [
     { id: 'replay', label: 'REPLAY', sub: '▲ ▼ ◀ ▶', tone: 'control' },
+    { id: 'replay', label: 'REPLAY', tone: 'control' },
+    { id: 'replay', label: 'REPLAY', tone: 'control' },
     { id: 'del', label: 'DEL', tone: 'control' },
     { id: 'ac', label: 'AC', tone: 'control' },
   ],
@@ -38,31 +40,31 @@ const KEY_ROWS: KeyDef[][] = [
     { id: 'lparen', label: '(', tone: 'operator' },
   ],
   [
+    { id: 'rparen', label: ')', tone: 'operator' },
     { id: 'n7', label: '7', tone: 'number' },
     { id: 'n8', label: '8', tone: 'number' },
     { id: 'n9', label: '9', tone: 'number' },
-    { id: 'rparen', label: ')', tone: 'operator' },
-    { id: 'div', label: '÷', tone: 'operator' },
+    { id: 'del', label: 'DEL', tone: 'control' },
   ],
   [
     { id: 'n4', label: '4', tone: 'number' },
     { id: 'n5', label: '5', tone: 'number' },
     { id: 'n6', label: '6', tone: 'number' },
     { id: 'mul', label: '×', tone: 'operator' },
-    { id: 'minus', label: '−', tone: 'operator' },
+    { id: 'div', label: '÷', tone: 'operator' },
   ],
   [
     { id: 'n1', label: '1', tone: 'number' },
     { id: 'n2', label: '2', tone: 'number' },
     { id: 'n3', label: '3', tone: 'number' },
     { id: 'plus', label: '+', tone: 'operator' },
-    { id: 'equals', label: '=', tone: 'operator' },
+    { id: 'minus', label: '−', tone: 'operator' },
   ],
   [
     { id: 'n0', label: '0', tone: 'number' },
     { id: 'dot', label: '.', tone: 'number' },
     { id: 'comma', label: '×10ˣ', tone: 'function' },
-    { id: 'minus', label: '(−)', tone: 'operator' },
+    { id: 'neg', label: '(−)', tone: 'operator' },
     { id: 'equals', label: '=', tone: 'operator' },
   ],
 ];
@@ -127,7 +129,7 @@ const BISECTION_STEPS: Step[] = [
 
 const KEY_INPUT: Partial<Record<KeyId, string>> = {
   lparen: '(', rparen: ')', comma: 'E', div: '÷', mul: '×', minus: '−', plus: '+',
-  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', power: '^',
+  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', neg: '(−)', power: '^', neg: '−',
 };
 
 const KEY_LABELS: Record<KeyId, string> = {
@@ -151,7 +153,7 @@ function PhysicalCalculator({ activeKey, screen, isPlaying }: { activeKey: KeyId
           </div>
         </div>
         <div className="mt-2 flex items-center justify-between px-1 text-[8px] font-bold tracking-wide text-[#4b4b4b]">
-          <span>NATURAL-V.P.A.M.</span><span>2nd edition layout reference</span>
+          <span>NATURAL-V.P.A.M.</span><span>SCIENTIFIC CALCULATOR</span>
         </div>
         <div className="mt-2 flex h-5 items-center justify-center gap-1.5">
           <span className="h-2 w-12 rounded-sm border border-[#888] bg-[#777]" />
@@ -299,7 +301,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
         <div className="lg:sticky lg:top-4 lg:self-start">
           <div className="mb-3 flex items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ink-muted)]">Live calculator view</p><p className="text-xs text-[var(--ink-secondary)]">Highlighted key = press now</p></div><span className="rounded-full bg-[var(--bg-subtle)] px-2 py-1 text-[9px] font-bold text-[var(--ink-muted)]">FX-991ES PLUS</span></div>
           {selectedModel.ready ? <PhysicalCalculator activeKey={activeKey} screen={screen} isPlaying={isPlaying} /> : <div className="rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-elevated)] p-6 text-center"><Info className="mx-auto h-6 w-6 text-[var(--ink-muted)]" /><p className="mt-3 text-sm font-bold text-[var(--ink-primary)]">This keypad profile is not ready yet</p><p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">{selectedModel.note}</p></div>}
-          {selectedModel.ready && <p className="mt-3 text-[10px] leading-relaxed text-[var(--ink-muted)]">Illustrative ES PLUS keypad reconstruction based on Casio’s official manual. The physical calculator's exact regional printing and cosmetic details may vary.</p>}
+          {selectedModel.ready && <p className="mt-3 text-[10px] leading-relaxed text-[var(--ink-muted)]">Illustrative reconstruction of the original ES PLUS keypad based on Casio’s official manual. Keycap printing and regional cosmetic details may vary.</p>}
         </div>
       </div>
       <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-[10px] leading-relaxed text-[var(--ink-muted)] sm:px-5">
