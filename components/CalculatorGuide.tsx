@@ -315,9 +315,9 @@ const WORKFLOW_BY_TOPIC: Record<string, TopicCalcWorkflow> = {
   bisection: BISECTION_WORKFLOW,
   'newton-raphson': NEWTON_WORKFLOW,
   secant: SECANT_WORKFLOW,
-  'simpson-newton-cotes': INTEGRATION_WORKFLOW,
+  'newton-cotes': INTEGRATION_WORKFLOW,
   romberg: INTEGRATION_WORKFLOW,
-  'gauss-quadrature': INTEGRATION_WORKFLOW,
+  'gaussian-quadrature': INTEGRATION_WORKFLOW,
 };
 
 export function hasCalculatorGuide(topicId: string): boolean {
