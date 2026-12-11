@@ -1,217 +1,297 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calculator, ChevronLeft, ChevronRight, Info, Keyboard, ShieldCheck } from 'lucide-react';
+import { Calculator, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, CheckCircle2, Info } from 'lucide-react';
 
-type CalculatorModel = {
-  id: string;
-  label: string;
-  family: string;
-  status: 'manual-checked' | 'in-progress';
-  note: string;
-};
+type KeyId =
+  | 'shift' | 'alpha' | 'mode' | 'on' | 'replay' | 'del' | 'ac'
+  | 'fraction' | 'sqrt' | 'square' | 'power' | 'log' | 'ln' | 'sin' | 'cos' | 'tan'
+  | 'lparen' | 'rparen' | 'comma' | 'div' | 'mul' | 'minus' | 'plus' | 'equals'
+  | 'n0' | 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' | 'n7' | 'n8' | 'n9' | 'dot';
 
-const MODELS: CalculatorModel[] = [
-  {
-    id: 'fx-991es-plus-original',
-    label: 'Casio fx-991ES PLUS (original)',
-    family: 'ES PLUS',
-    status: 'manual-checked',
-    note: 'The first-generation ES PLUS keypad and menu system.',
-  },
-  {
-    id: 'fx-991es-plus-2',
-    label: 'Casio fx-991ES PLUS-2 (2nd edition)',
-    family: 'ES PLUS',
-    status: 'in-progress',
-    note: 'Separate model profile. Key sequence still needs edition-specific checking.',
-  },
-  {
-    id: 'fx-991cw',
-    label: 'Casio fx-991CW',
-    family: 'ClassWiz CW',
-    status: 'in-progress',
-    note: 'New icon menu and redesigned keypad; do not follow ES PLUS instructions.',
-  },
-  {
-    id: 'fx-991ex',
-    label: 'Casio fx-991EX',
-    family: 'ClassWiz EX',
-    status: 'in-progress',
-    note: 'Earlier ClassWiz interface; distinct from both CW and ES PLUS.',
-  },
-  {
-    id: 'fx-991ms-2',
-    label: 'Casio fx-991MS-2',
-    family: 'MS',
-    status: 'in-progress',
-    note: 'Two-line display and older key/menu conventions.',
-  },
+type KeyDef = { id: KeyId; label: string; sub?: string; tone?: 'function' | 'control' | 'operator' | 'number' };
+
+const KEY_ROWS: KeyDef[][] = [
+  [
+    { id: 'shift', label: 'SHIFT', tone: 'control' },
+    { id: 'alpha', label: 'ALPHA', tone: 'control' },
+    { id: 'mode', label: 'MODE', sub: 'SETUP', tone: 'control' },
+    { id: 'on', label: 'ON', tone: 'control' },
+  ],
+  [
+    { id: 'replay', label: 'REPLAY', sub: '▲ ▼ ◀ ▶', tone: 'control' },
+    { id: 'del', label: 'DEL', tone: 'control' },
+    { id: 'ac', label: 'AC', tone: 'control' },
+  ],
+  [
+    { id: 'fraction', label: 'a b/c', sub: 'd/c', tone: 'function' },
+    { id: 'sqrt', label: '√', tone: 'function' },
+    { id: 'square', label: 'x²', sub: '³√', tone: 'function' },
+    { id: 'power', label: 'x^□', sub: 'x⁻¹', tone: 'function' },
+    { id: 'log', label: 'log', sub: '10ˣ', tone: 'function' },
+  ],
+  [
+    { id: 'ln', label: 'ln', sub: 'eˣ', tone: 'function' },
+    { id: 'sin', label: 'sin', sub: 'sin⁻¹', tone: 'function' },
+    { id: 'cos', label: 'cos', sub: 'cos⁻¹', tone: 'function' },
+    { id: 'tan', label: 'tan', sub: 'tan⁻¹', tone: 'function' },
+    { id: 'lparen', label: '(', tone: 'operator' },
+  ],
+  [
+    { id: 'n7', label: '7', tone: 'number' },
+    { id: 'n8', label: '8', tone: 'number' },
+    { id: 'n9', label: '9', tone: 'number' },
+    { id: 'rparen', label: ')', tone: 'operator' },
+    { id: 'div', label: '÷', tone: 'operator' },
+  ],
+  [
+    { id: 'n4', label: '4', tone: 'number' },
+    { id: 'n5', label: '5', tone: 'number' },
+    { id: 'n6', label: '6', tone: 'number' },
+    { id: 'mul', label: '×', tone: 'operator' },
+    { id: 'minus', label: '−', tone: 'operator' },
+  ],
+  [
+    { id: 'n1', label: '1', tone: 'number' },
+    { id: 'n2', label: '2', tone: 'number' },
+    { id: 'n3', label: '3', tone: 'number' },
+    { id: 'plus', label: '+', tone: 'operator' },
+    { id: 'equals', label: '=', tone: 'operator' },
+  ],
+  [
+    { id: 'n0', label: '0', tone: 'number' },
+    { id: 'dot', label: '.', tone: 'number' },
+    { id: 'comma', label: '×10ˣ', tone: 'function' },
+    { id: 'minus', label: '(−)', tone: 'operator' },
+    { id: 'equals', label: '=', tone: 'operator' },
+  ],
 ];
 
-type WalkthroughStep = {
-  title: string;
-  keys: string[];
-  expression: string;
-  display: string;
-  explanation: string;
+type Model = { id: string; label: string; family: string; ready: boolean; note: string };
+const MODELS: Model[] = [
+  { id: 'fx-991es-plus-original', label: 'Casio fx-991ES PLUS (original)', family: 'ES PLUS', ready: true, note: 'First-generation ES PLUS layout.' },
+  { id: 'fx-991es-plus-2', label: 'Casio fx-991ES PLUS-2 (2nd edition)', family: 'ES PLUS', ready: false, note: 'Separate profile; keypad and regional variant still need checking.' },
+  { id: 'fx-991cw', label: 'Casio fx-991CW', family: 'ClassWiz CW', ready: false, note: 'Redesigned keypad and icon-based HOME menu. Its key positions are not interchangeable with ES PLUS.' },
+  { id: 'fx-991ex', label: 'Casio fx-991EX', family: 'ClassWiz EX', ready: false, note: 'Earlier ClassWiz keypad and menu system; separate profile required.' },
+  { id: 'fx-991ms-2', label: 'Casio fx-991MS-2', family: 'MS', ready: false, note: 'Older two-line display and different input conventions.' },
+];
+
+type Step =
+  | { kind: 'explain' | 'decision' | 'finish'; title: string; body: string; math?: string; interval?: string }
+  | { kind: 'calculator'; title: string; body: string; keys: KeyId[]; expression: string; result: string; resultLabel: string };
+
+const numKeys = (value: string): KeyId[] => value.split('').map((char) => {
+  if (char === '.') return 'dot';
+  if (char === '-') return 'minus';
+  return `n${char}` as KeyId;
+});
+const expressionKeys = (value: number): KeyId[] => [
+  'ac', ...numKeys(String(value)), 'power', 'n3', 'minus', 'n4', 'mul',
+  ...numKeys(String(value)), 'minus', 'n9', 'equals',
+];
+
+const BISECTION_STEPS: Step[] = [
+  { kind: 'explain', title: 'Understand the problem', body: 'Find a real root of f(x) = x³ − 4x − 9 using the Bisection Method. We are given the starting interval [2, 3]. First, verify that the interval brackets a root.', math: 'f(2) = −9,  f(3) = 6' },
+  { kind: 'calculator', title: 'Check the left endpoint: f(2)', body: 'Enter the function at x = 2. We will use the same expression pattern for each midpoint.', keys: expressionKeys(2), expression: '2³ − 4 × 2 − 9', result: '−9', resultLabel: 'f(2)' },
+  { kind: 'calculator', title: 'Check the right endpoint: f(3)', body: 'Now evaluate the same function at x = 3. Opposite signs mean at least one root lies between 2 and 3.', keys: expressionKeys(3), expression: '3³ − 4 × 3 − 9', result: '6', resultLabel: 'f(3)' },
+  { kind: 'decision', title: 'The interval is valid', body: 'Because f(2) × f(3) is negative, the function changes sign across [2, 3]. The Bisection Method can start. Keep the endpoints in your exam table.', math: 'f(2) · f(3) = (−9)(6) < 0', interval: 'Current interval: [2, 3]' },
+
+  { kind: 'explain', title: 'Iteration 1 · calculate the midpoint', body: 'Take the average of the two endpoints. This midpoint becomes the first approximation, c₁.', math: 'c₁ = (2 + 3) / 2' },
+  { kind: 'calculator', title: 'Calculate c₁ on the calculator', body: 'Press the highlighted keys in order. The calculator should return 2.5.', keys: ['ac','lparen','n2','plus','n3','rparen','div','n2','equals'], expression: '(2 + 3) ÷ 2', result: '2.5', resultLabel: 'c₁' },
+  { kind: 'calculator', title: 'Evaluate f(c₁) = f(2.5)', body: 'Clear the previous result, enter the cubic function with x = 2.5, then press equals.', keys: expressionKeys(2.5), expression: '2.5³ − 4 × 2.5 − 9', result: '−3.375', resultLabel: 'f(c₁)' },
+  { kind: 'decision', title: 'Update the interval · iteration 1', body: 'The midpoint gives a negative value. Since f(3) is positive, the sign change is now between 2.5 and 3. Discard [2, 2.5].', math: 'f(2.5) < 0,  f(3) > 0', interval: 'New interval: [2.5, 3]' },
+
+  { kind: 'explain', title: 'Iteration 2 · narrow the interval', body: 'Use the new endpoints. The midpoint of 2.5 and 3 is the next approximation.', math: 'c₂ = (2.5 + 3) / 2' },
+  { kind: 'calculator', title: 'Calculate c₂', body: 'Enter the average of the updated endpoints.', keys: ['ac','lparen','n2','dot','n5','plus','n3','rparen','div','n2','equals'], expression: '(2.5 + 3) ÷ 2', result: '2.75', resultLabel: 'c₂' },
+  { kind: 'calculator', title: 'Evaluate f(c₂) = f(2.75)', body: 'Use the same function-entry pattern with x = 2.75.', keys: expressionKeys(2.75), expression: '2.75³ − 4 × 2.75 − 9', result: '0.796875', resultLabel: 'f(c₂)' },
+  { kind: 'decision', title: 'Update the interval · iteration 2', body: 'This value is positive, while f(2.5) is negative. Keep the left endpoint and replace the right endpoint with 2.75.', math: 'f(2.5) < 0,  f(2.75) > 0', interval: 'New interval: [2.5, 2.75]' },
+
+  { kind: 'explain', title: 'Iteration 3 · calculate the next midpoint', body: 'The interval is smaller now. Repeat the midpoint formula with the latest endpoints.', math: 'c₃ = (2.5 + 2.75) / 2' },
+  { kind: 'calculator', title: 'Calculate c₃', body: 'Enter the updated endpoints and divide their sum by 2.', keys: ['ac','lparen','n2','dot','n5','plus','n2','dot','n7','n5','rparen','div','n2','equals'], expression: '(2.5 + 2.75) ÷ 2', result: '2.625', resultLabel: 'c₃' },
+  { kind: 'calculator', title: 'Evaluate f(c₃) = f(2.625)', body: 'Substitute 2.625 into the original function.', keys: expressionKeys(2.625), expression: '2.625³ − 4 × 2.625 − 9', result: '−1.412109375', resultLabel: 'f(c₃)' },
+  { kind: 'decision', title: 'Update the interval · iteration 3', body: 'The function value is negative. The positive endpoint remains 2.75, so the new bracket is [2.625, 2.75].', math: 'f(2.625) < 0,  f(2.75) > 0', interval: 'New interval: [2.625, 2.75]' },
+
+  { kind: 'explain', title: 'Iteration 4 · calculate the midpoint', body: 'Repeat the same process. Only the interval endpoints change; the method itself stays the same.', math: 'c₄ = (2.625 + 2.75) / 2' },
+  { kind: 'calculator', title: 'Calculate c₄', body: 'Enter the new endpoints to obtain the fourth approximation.', keys: ['ac','lparen','n2','dot','n6','n2','5','plus','n2','dot','n7','n5','rparen','div','n2','equals'].filter((k) => k !== ('5' as KeyId)) as KeyId[], expression: '(2.625 + 2.75) ÷ 2', result: '2.6875', resultLabel: 'c₄' },
+  { kind: 'calculator', title: 'Evaluate f(c₄) = f(2.6875)', body: 'Evaluate the same cubic expression at the new midpoint.', keys: expressionKeys(2.6875), expression: '2.6875³ − 4 × 2.6875 − 9', result: '−0.339111328125', resultLabel: 'f(c₄)' },
+  { kind: 'decision', title: 'Update the interval · iteration 4', body: 'The value is still negative, so the root remains between 2.6875 and 2.75.', math: 'f(2.6875) < 0,  f(2.75) > 0', interval: 'New interval: [2.6875, 2.75]' },
+
+  { kind: 'explain', title: 'Iteration 5 · final midpoint for this example', body: 'One more bisection halves the interval again. This gives the fifth midpoint approximation.', math: 'c₅ = (2.6875 + 2.75) / 2' },
+  { kind: 'calculator', title: 'Calculate c₅', body: 'Enter the final midpoint calculation.', keys: ['ac','lparen','n2','dot','n6','n8','n7','5','plus','n2','dot','n7','5','rparen','div','n2','equals'].filter((k) => !['5'].includes(k as string)) as KeyId[], expression: '(2.6875 + 2.75) ÷ 2', result: '2.71875', resultLabel: 'c₅' },
+  { kind: 'calculator', title: 'Evaluate f(c₅) = f(2.71875)', body: 'Evaluate the function at the fifth midpoint. Its positive sign tells us which half-interval to retain.', keys: expressionKeys(2.71875), expression: '2.71875³ − 4 × 2.71875 − 9', result: '0.220916748046875', resultLabel: 'f(c₅)' },
+  { kind: 'finish', title: 'Bisection solution · exam-ready conclusion', body: 'Since f(c₅) is positive and f(2.6875) is negative, the root is bracketed by [2.6875, 2.71875]. The fifth midpoint is 2.71875. If a more accurate answer is required, continue bisecting this smaller interval.', math: 'Root ∈ [2.6875, 2.71875]  ·  c₅ = 2.71875', interval: 'After 5 iterations: [2.6875, 2.71875]' },
+];
+
+const KEY_LABELS: Record<KeyId, string> = {
+  shift: 'SHIFT', alpha: 'ALPHA', mode: 'MODE', on: 'ON', replay: 'REPLAY', del: 'DEL', ac: 'AC',
+  fraction: 'a b/c', sqrt: '√', square: 'x²', power: 'x^□', log: 'log', ln: 'ln', sin: 'sin', cos: 'cos', tan: 'tan',
+  lparen: '(', rparen: ')', comma: '×10ˣ', div: '÷', mul: '×', minus: '−', plus: '+', equals: '=',
+  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.',
 };
 
-const BISECTION_STEPS: WalkthroughStep[] = [
-  {
-    title: 'Calculate the midpoint',
-    keys: ['(', '2', '+', '3', ')', '÷', '2', '='],
-    expression: '(2 + 3) ÷ 2',
-    display: '2.5',
-    explanation: 'The midpoint is c₁ = (a + b) / 2. Enter the current interval endpoints, then divide by 2. The calculator returns 2.5.',
-  },
-  {
-    title: 'Start evaluating f(2.5)',
-    keys: ['AC', '2', '.', '5', 'x^□', '3'],
-    expression: '2.5 ^ 3',
-    display: '2.5³',
-    explanation: 'Press AC to clear the midpoint result, then enter 2.5 and the power key followed by 3. Do not press = yet; continue entering the full function.',
-  },
-  {
-    title: 'Subtract 4 × 2.5',
-    keys: ['−', '4', '×', '2', '.', '5'],
-    expression: '2.5³ − 4 × 2.5',
-    display: '2.5³ − 4 × 2.5',
-    explanation: 'Keep entering the same expression. The calculator applies multiplication before subtraction; wait until the complete function is entered before evaluating.',
-  },
-  {
-    title: 'Subtract 9 and evaluate',
-    keys: ['−', '9', '='],
-    expression: '2.5³ − 4 × 2.5 − 9',
-    display: '−3.375',
-    explanation: 'The result is f(2.5) = −3.375. Since f(2) = −9 and f(3) = 6, the root remains in [2.5, 3].',
-  },
-];
+function PhysicalCalculator({ activeKey, screen, isPlaying }: { activeKey: KeyId | null; screen: string; isPlaying: boolean }) {
+  return (
+    <div className="mx-auto w-full max-w-[340px] rounded-[28px] border border-[#a7a7a7] bg-gradient-to-br from-[#e6e6e6] via-[#cfcfcf] to-[#b8b8b8] p-3 shadow-[0_16px_35px_rgba(0,0,0,0.22)]">
+      <div className="rounded-[19px] border border-[#9b9b9b] bg-gradient-to-b from-[#e8e8e8] to-[#d0d0d0] p-3">
+        <div className="flex items-center justify-between text-[9px] font-bold tracking-[0.16em] text-[#343434]">
+          <span>CASIO</span><span>fx-991ES PLUS</span>
+        </div>
+        <div className="mt-2 h-[84px] overflow-hidden rounded-md border-[5px] border-[#777] bg-[#c7d0bd] px-3 py-2 shadow-inner">
+          <div className="flex justify-between text-[8px] font-mono text-[#4d5948]"><span>{isPlaying ? 'Math' : 'Math'}</span><span> D</span></div>
+          <div className="mt-2 flex h-[42px] items-center justify-center overflow-hidden text-center font-mono text-[13px] font-semibold leading-tight text-[#1e2a1d]">
+            <span className="max-w-full break-all">{screen || '0'}</span>
+          </div>
+        </div>
+        <div className="mt-2 flex items-center justify-between px-1 text-[8px] font-bold tracking-wide text-[#4b4b4b]">
+          <span>NATURAL-V.P.A.M.</span><span>2nd edition layout reference</span>
+        </div>
+        <div className="mt-2 flex h-5 items-center justify-center gap-1.5">
+          <span className="h-2 w-12 rounded-sm border border-[#888] bg-[#777]" />
+          <span className="h-2 w-12 rounded-sm border border-[#888] bg-[#777]" />
+        </div>
+        <div className="mt-1 space-y-[6px]">
+          {KEY_ROWS.map((row, rowIndex) => (
+            <div key={rowIndex} className="grid grid-cols-5 gap-[5px]">
+              {row.map((key, index) => {
+                const active = activeKey === key.id;
+                return (
+                  <div key={`${key.id}-${index}`} className={`${row.length === 4 ? 'col-span-1' : ''} relative flex min-h-[34px] flex-col items-center justify-center rounded-[7px] border px-0.5 shadow-[0_2px_0_rgba(0,0,0,0.28)] transition-all duration-150 ${key.tone === 'number' ? 'border-[#555] bg-gradient-to-b from-[#454545] to-[#222] text-white' : key.tone === 'function' ? 'border-[#777] bg-gradient-to-b from-[#fafafa] to-[#d7d7d7] text-[#242424]' : key.tone === 'operator' ? 'border-[#777] bg-gradient-to-b from-[#ededed] to-[#c7c7c7] text-[#222]' : 'border-[#666] bg-gradient-to-b from-[#dedede] to-[#bdbdbd] text-[#333]'} ${active ? 'z-10 -translate-y-1 scale-105 !border-amber-400 !bg-amber-300 !text-[#171717] shadow-[0_0_0_3px_rgba(251,191,36,0.38),0_4px_0_rgba(0,0,0,0.25)]' : ''}`}>
+                    {key.sub && <span className="absolute -top-[8px] text-[6px] font-semibold text-[#8a3a20]">{key.sub}</span>}
+                    <span className="text-[9px] font-bold leading-none">{key.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 text-center text-[7px] font-semibold tracking-[0.18em] text-[#4d4d4d]">TWO-WAY POWER · SOLAR</div>
+      </div>
+    </div>
+  );
+}
 
 export function CalculatorGuide({ topicId }: { topicId: string }) {
   const [modelId, setModelId] = useState('fx-991es-plus-original');
   const [stepIndex, setStepIndex] = useState(0);
+  const [keyIndex, setKeyIndex] = useState(-1);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('calcmethods-calculator-model');
       if (saved && MODELS.some((model) => model.id === saved)) setModelId(saved);
-    } catch {
-      // Keep the default if storage is unavailable.
-    }
+    } catch {}
     setStorageReady(true);
   }, []);
 
-  const selectedModel = useMemo(
-    () => MODELS.find((model) => model.id === modelId) ?? MODELS[0],
-    [modelId]
-  );
-  const supported = modelId === 'fx-991es-plus-original';
+  const selectedModel = useMemo(() => MODELS.find((model) => model.id === modelId) ?? MODELS[0], [modelId]);
   const step = BISECTION_STEPS[stepIndex];
+  const isCalculatorStep = step.kind === 'calculator';
+  const activeKey = isCalculatorStep && keyIndex >= 0 ? step.keys[Math.min(keyIndex, step.keys.length - 1)] : null;
+  const screen = isCalculatorStep
+    ? keyIndex >= step.keys.length - 1 ? step.result : keyIndex >= 0 ? step.expression : 'Ready'
+    : 'Ready';
 
+  useEffect(() => {
+    if (!isPlaying || !isCalculatorStep) return;
+    if (keyIndex >= step.keys.length - 1) {
+      const done = window.setTimeout(() => setIsPlaying(false), 650);
+      return () => window.clearTimeout(done);
+    }
+    const timer = window.setTimeout(() => setKeyIndex((index) => index + 1), 520);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, isCalculatorStep, keyIndex, step]);
+
+  const goToStep = (next: number) => {
+    setIsPlaying(false);
+    setKeyIndex(-1);
+    setStepIndex(Math.max(0, Math.min(BISECTION_STEPS.length - 1, next)));
+  };
+  const playKeys = () => {
+    if (!isCalculatorStep) return;
+    setKeyIndex(0);
+    setIsPlaying(true);
+  };
   const changeModel = (nextId: string) => {
     setModelId(nextId);
-    setStepIndex(0);
-    try {
-      window.localStorage.setItem('calcmethods-calculator-model', nextId);
-    } catch {
-      // Selection still works for this session.
-    }
+    setKeyIndex(-1);
+    setIsPlaying(false);
+    try { window.localStorage.setItem('calcmethods-calculator-model', nextId); } catch {}
   };
 
-  return (
-    <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
-      <div className="p-4 sm:p-5 border-b border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-[var(--bg-subtle)] flex items-center justify-center text-[var(--accent)] shrink-0">
-            <Calculator className="w-4.5 h-4.5" />
-          </div>
-          <div>
-            <h3 className="font-grotesk text-base sm:text-lg font-bold text-[var(--ink-primary)]">Calculator walkthrough</h3>
-            <p className="mt-1 text-sm text-[var(--ink-muted)]">Follow the keys on your physical calculator while solving this method.</p>
-          </div>
+  if (topicId !== 'bisection') {
+    return (
+      <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="font-grotesk text-base font-bold text-[var(--ink-primary)]">Scientific calculator · guided solution</h3><p className="mt-1 text-sm text-[var(--ink-muted)]">Your selected model is saved for the next topic.</p></div>
+          <select value={modelId} onChange={(event) => changeModel(event.target.value)} className="max-w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)]">{MODELS.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select>
         </div>
-        <div className="sm:min-w-[260px]">
-          <label htmlFor="calculator-model" className="block mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Your calculator</label>
-          <select
-            id="calculator-model"
-            value={modelId}
-            onChange={(event) => changeModel(event.target.value)}
-            className="w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)]"
-            aria-label="Choose your scientific calculator model"
-          >
-            {MODELS.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
-          </select>
-          <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{storageReady ? 'Saved on this device for future topics.' : 'Loading saved preference…'}</p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)]">
+      <div className="border-b border-[var(--border-subtle)] p-4 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]"><Calculator className="h-5 w-5" /></div>
+            <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent)]">Learn by doing</p><h3 className="font-grotesk text-lg font-bold text-[var(--ink-primary)] sm:text-xl">Solve Bisection with your calculator</h3><p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--ink-muted)]">A complete worked example. Follow the mathematics, then watch the exact key sequence on the calculator.</p></div>
+          </div>
+          <div className="sm:min-w-[245px]">
+            <label htmlFor="calculator-model" className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Calculator model</label>
+            <select id="calculator-model" value={modelId} onChange={(event) => changeModel(event.target.value)} className="w-full rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] px-3 py-2 text-sm text-[var(--ink-primary)]">{MODELS.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}</select>
+            <p className="mt-1 text-[10px] text-[var(--ink-muted)]">{storageReady ? 'Preference saved on this device.' : 'Loading preference…'}</p>
+          </div>
         </div>
       </div>
 
-      <div className="p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-semibold text-[var(--ink-primary)]">{selectedModel.family}</span>
-          {selectedModel.status === 'manual-checked' ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-700 dark:text-emerald-300"><ShieldCheck className="w-3 h-3" /> Manual checked</span>
+      <div className="grid grid-cols-1 gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(290px,340px)]">
+        <div className="min-w-0 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">{selectedModel.family} · {selectedModel.ready ? 'layout reference' : 'profile pending'}</span>
+            <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">Step {stepIndex + 1} / {BISECTION_STEPS.length}</span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]"><div className="h-full rounded-full bg-[var(--accent)] transition-all duration-300" style={{ width: `${((stepIndex + 1) / BISECTION_STEPS.length) * 100}%` }} /></div>
+
+          <div className="min-h-[210px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ink-muted)]">{step.kind === 'calculator' ? 'Calculator action' : step.kind === 'finish' ? 'Final answer' : step.kind === 'decision' ? 'Reasoning checkpoint' : 'Work it out'}</div>
+            <h4 className="mt-2 font-grotesk text-lg font-bold leading-snug text-[var(--ink-primary)]">{step.title}</h4>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">{step.body}</p>
+            {step.kind !== 'calculator' && step.math && <div className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-3 font-mono text-sm font-semibold text-[var(--ink-primary)]">{step.math}</div>}
+            {step.kind !== 'calculator' && step.interval && <p className="mt-3 text-sm font-bold text-[var(--converged)]">{step.interval}</p>}
+            {step.kind === 'calculator' && <div className="mt-4 space-y-2"><p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Expression to enter</p><div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-3 font-mono text-sm text-[var(--ink-primary)]">{step.expression}</div><p className="text-xs text-[var(--ink-muted)]">Expected result: <strong className="font-mono text-[var(--ink-primary)]">{step.resultLabel} = {step.result}</strong></p></div>}
+          </div>
+
+          {step.kind === 'calculator' ? (
+            <div className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-[var(--ink-primary)]">Watch the key sequence</p><span className="font-mono text-[10px] text-[var(--ink-muted)]">{Math.max(0, keyIndex + 1)} / {step.keys.length} keys</span></div>
+              <div className="mt-3 flex flex-wrap gap-1.5">{step.keys.map((key, index) => <span key={index} className={`rounded-md border px-2 py-1 font-mono text-xs font-bold ${index === keyIndex ? 'border-amber-500 bg-amber-300 text-black shadow-sm' : index < keyIndex ? 'border-[var(--converged-border)] bg-[var(--converged-soft)] text-[var(--converged)]' : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'}`}>{KEY_LABELS[key]}</span>)}</div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={playKeys} className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white"><Play className="h-3.5 w-3.5" /> {keyIndex >= 0 ? 'Replay keys' : 'Play key sequence'}</button>
+                <button type="button" onClick={() => { setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-main)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)]"><RotateCcw className="h-3.5 w-3.5" /> Reset</button>
+                {isPlaying && <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--converged)]"><Pause className="h-3 w-3" /> Playing…</span>}
+              </div>
+            </div>
           ) : (
-            <span className="rounded-full bg-amber-500/10 px-2 py-1 font-semibold text-amber-700 dark:text-amber-300">Profile in progress</span>
+            <div className="flex items-start gap-2 rounded-xl border border-[var(--converged-border)] bg-[var(--converged-soft)] p-3 text-xs leading-relaxed text-[var(--ink-secondary)]"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--converged)]" />This is a paper-and-reasoning step. No calculator keys are needed here. Read the sign test and interval update before continuing.</div>
           )}
+
+          <div className="flex items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
+            <button type="button" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-main)] px-3 py-2 text-sm font-semibold text-[var(--ink-secondary)] disabled:opacity-40"><ChevronLeft className="h-4 w-4" /> Previous</button>
+            <button type="button" onClick={() => goToStep(stepIndex + 1)} disabled={stepIndex === BISECTION_STEPS.length - 1} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">Next step <ChevronRight className="h-4 w-4" /></button>
+          </div>
         </div>
 
-        {!supported ? (
-          <div className="rounded-lg border border-[var(--border-main)] bg-[var(--bg-subtle)] p-4">
-            <div className="flex items-start gap-2 text-sm font-semibold text-[var(--ink-primary)]"><Info className="w-4 h-4 mt-0.5 shrink-0 text-[var(--accent)]" /> This model is not enabled for key-by-key instructions yet.</div>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--ink-secondary)]">{selectedModel.note} We are keeping this option visible so you can save your model now, but we will not show you an unverified key sequence.</p>
-          </div>
-        ) : topicId !== 'bisection' ? (
-          <div className="rounded-lg border border-[var(--border-main)] bg-[var(--bg-subtle)] p-4 text-sm leading-relaxed text-[var(--ink-secondary)]">
-            Your calculator preference is saved. The first detailed walkthrough is Bisection; more methods will use this same guide format after the test version is reviewed.
-          </div>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">Bisection · evaluate the midpoint</p>
-                <p className="mt-1 text-sm text-[var(--ink-secondary)]">f(x) = x³ − 4x − 9, initial interval [2, 3]</p>
-              </div>
-              <span className="text-xs font-mono font-semibold text-[var(--ink-muted)] tabular-nums">Step {stepIndex + 1}/{BISECTION_STEPS.length}</span>
-            </div>
-
-            <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-elevated)] p-3 sm:p-4">
-              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]"><Keyboard className="w-3.5 h-3.5" /> Press these keys</div>
-              <div className="mt-3 flex flex-wrap gap-2" aria-live="polite">
-                {step.keys.map((key, index) => (
-                  <span key={index} className="min-w-9 h-10 px-2 rounded-md border border-[var(--border-main)] border-b-[3px] bg-[var(--bg-surface)] flex items-center justify-center font-mono text-sm font-bold text-[var(--ink-primary)]">{key}</span>
-                ))}
-              </div>
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-[var(--ink-muted)]">Expression entered so far</p>
-                  <p className="mt-1 font-mono text-sm break-all text-[var(--ink-primary)]">{step.expression}</p>
-                </div>
-                <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-[var(--ink-muted)]">Expected display</p>
-                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[var(--ink-primary)]">{step.display}</p>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <h4 className="text-sm font-bold text-[var(--ink-primary)]">{step.title}</h4>
-              <p className="mt-1 text-sm leading-relaxed text-[var(--ink-secondary)]">{step.explanation}</p>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <button type="button" onClick={() => setStepIndex((index) => Math.max(0, index - 1))} disabled={stepIndex === 0} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-main)] px-3 py-2 text-sm font-semibold text-[var(--ink-secondary)] disabled:opacity-40">
-                <ChevronLeft className="w-4 h-4" /> Back
-              </button>
-              <button type="button" onClick={() => setStepIndex((index) => Math.min(BISECTION_STEPS.length - 1, index + 1))} disabled={stepIndex === BISECTION_STEPS.length - 1} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">
-                Next key <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </>
-        )}
-
-        <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">Reference: <a className="underline underline-offset-2 hover:text-[var(--ink-primary)]" href="https://support.casio.com/storage/en/manual/pdf/EN/004/fx-570_991ES_PLUS_EN.pdf" target="_blank" rel="noopener noreferrer">Official Casio fx-991ES PLUS User’s Guide</a>. This sequence is checked against the manual; it has not yet been physically tested on a device.</p>
+        <div className="lg:sticky lg:top-4 lg:self-start">
+          <div className="mb-3 flex items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ink-muted)]">Live calculator view</p><p className="text-xs text-[var(--ink-secondary)]">Highlighted key = press now</p></div><span className="rounded-full bg-[var(--bg-subtle)] px-2 py-1 text-[9px] font-bold text-[var(--ink-muted)]">FX-991ES PLUS</span></div>
+          {selectedModel.ready ? <PhysicalCalculator activeKey={activeKey} screen={screen} isPlaying={isPlaying} /> : <div className="rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-elevated)] p-6 text-center"><Info className="mx-auto h-6 w-6 text-[var(--ink-muted)]" /><p className="mt-3 text-sm font-bold text-[var(--ink-primary)]">This keypad profile is not ready yet</p><p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">{selectedModel.note}</p></div>}
+          {selectedModel.ready && <p className="mt-3 text-[10px] leading-relaxed text-[var(--ink-muted)]">Illustrative ES PLUS keypad reconstruction based on Casio’s official manual. The physical calculator's exact regional printing and cosmetic details may vary.</p>}
+        </div>
+      </div>
+      <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-[10px] leading-relaxed text-[var(--ink-muted)] sm:px-5">
+        Key layout reference: <a className="underline underline-offset-2" href="https://support.casio.com/storage/en/manual/pdf/EN/004/fx-570_991ES_PLUS_EN.pdf" target="_blank" rel="noopener noreferrer">Casio fx-991ES PLUS User’s Guide</a>. The guide has not yet been physically tested on a calculator. Please compare the highlighted keypad and displays with your own unit and report any mismatch.
       </div>
     </section>
   );
