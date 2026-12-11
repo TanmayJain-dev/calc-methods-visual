@@ -206,7 +206,7 @@ function PhysicalCalculator({ activeKey, screen }: { activeKey: KeyId | null; sc
     <div className="relative mx-auto w-full max-w-[310px]">
       <div className="relative aspect-[0.48/1] w-full overflow-hidden rounded-[18px] bg-[#181818] shadow-[0_12px_28px_rgba(0,0,0,0.24)]">
         <img src={CASIO_IMAGE} alt="Casio fx-991ES PLUS 2nd edition calculator" className="absolute inset-0 h-full w-full object-contain" />
-        <div className="pointer-events-none absolute left-[27%] top-[15.5%] flex h-[14%] w-[47%] items-center justify-end overflow-hidden rounded-[3px] px-[3%]">
+        <div className="pointer-events-none absolute left-[9%] top-[15.5%] flex h-[14%] w-[82%] items-center justify-end overflow-hidden rounded-[3px] px-[3%]">
           <span className="max-w-full overflow-hidden text-right font-mono text-[clamp(7px,1.15vw,11px)] font-semibold leading-tight text-[#253426]">{screen || '0'}</span>
         </div>
         {KEY_HOTSPOTS.map((key, index) => (
@@ -371,54 +371,27 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 p-3 sm:p-4 xl:grid-cols-[minmax(220px,290px)_minmax(0,1fr)]">
-        <aside className="flex min-w-0 flex-col items-center gap-2 xl:sticky xl:top-3 xl:self-start">
-          <div className="flex w-full items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">fx-991ES PLUS · 2nd edition</span>
-            <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-1 text-[9px] font-semibold text-[var(--ink-muted)]">Live keys</span>
-          </div>
-          {selectedModel.ready ? <PhysicalCalculator activeKey={activeKey} screen={screen} /> : <div className="rounded-xl border border-dashed border-[var(--border-main)] p-4 text-center text-xs text-[var(--ink-muted)]">{selectedModel.note}</div>}
+      <div className="grid grid-cols-[minmax(112px,0.36fr)_minmax(0,0.64fr)] items-start gap-2.5 p-2.5 sm:gap-4 sm:p-4 xl:grid-cols-[minmax(220px,270px)_minmax(0,1fr)]">
+        <aside className="row-span-3 flex min-w-0 flex-col items-center gap-2 xl:sticky xl:top-3 xl:self-start">
+          <div className="hidden w-full items-center justify-between gap-2 xl:flex"><span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">fx-991ES PLUS · 2nd edition</span></div>
+          {selectedModel.ready ? <PhysicalCalculator activeKey={activeKey} screen={screen} /> : <div className="rounded-xl border border-dashed border-[var(--border-main)] p-3 text-center text-[10px] text-[var(--ink-muted)]">{selectedModel.note}</div>}
         </aside>
-
-        <div className="min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">{selectedModel.family} · {selectedModel.ready ? 'verified layout reference' : 'profile pending'}</span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[10px] tabular-nums text-[var(--ink-muted)]">Step {stepIndex + 1}/{BISECTION_STEPS.length}</span>
-              <button type="button" onClick={() => { setAutoWalk((value) => !value); setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--ink-secondary)]">{autoWalk ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}{autoWalk ? 'Stop' : 'Auto play'}</button>
-            </div>
-          </div>
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5"><span className="hidden rounded-full bg-[var(--bg-subtle)] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] sm:inline-flex">{selectedModel.family}</span><span className="font-mono text-[9px] tabular-nums text-[var(--ink-muted)]">Step {stepIndex + 1}/{BISECTION_STEPS.length}</span><button type="button" onClick={() => { setAutoWalk((value) => !value); setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] px-2 py-1.5 text-[9px] font-bold text-[var(--ink-secondary)]">{autoWalk ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}{autoWalk ? 'Stop' : 'Auto'}</button></div>
           <div className="h-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]"><div className="h-full rounded-full bg-[var(--accent)] transition-all duration-300" style={{ width: `${((stepIndex + 1) / BISECTION_STEPS.length) * 100}%` }} /></div>
-
-          <div className="grid grid-cols-1 gap-3 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-            <section className="min-w-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[9px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">{step.kind === 'calculator' ? 'Calculator action' : step.kind === 'finish' ? 'Final answer' : step.kind === 'decision' ? 'Reasoning' : 'Work it out'}</span>
-                {step.kind === 'calculator' && <span className="font-mono text-[9px] text-[var(--ink-muted)]">{Math.max(0, keyIndex + 1)}/{step.keys.length} keys</span>}
-              </div>
-              <h4 className="mt-1 font-grotesk text-base font-bold leading-snug text-[var(--ink-primary)]">{step.title}</h4>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">{step.body}</p>
-              {step.kind !== 'calculator' && step.math && <div className="mt-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 font-mono text-xs font-semibold text-[var(--ink-primary)]">{step.math}</div>}
-              {step.kind !== 'calculator' && step.interval && <p className="mt-1.5 text-[10px] font-bold text-[var(--converged)]">{step.interval}</p>}
-              {step.kind === 'calculator' && <div className="mt-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2"><p className="text-[9px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Enter</p><p className="mt-1 break-words font-mono text-xs text-[var(--ink-primary)]">{step.expression}</p><p className="mt-1 text-[10px] text-[var(--ink-muted)]">Expected: <strong className="font-mono text-[var(--ink-primary)]">{step.resultLabel} = {step.result}</strong></p></div>}
-              {step.kind === 'calculator' && <div className="mt-2 flex flex-wrap gap-1">{step.keys.map((key, index) => <span key={index} className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold ${index === keyIndex ? 'border-orange-500 bg-orange-400 text-black' : index < keyIndex ? 'border-[var(--converged-border)] bg-[var(--converged-soft)] text-[var(--converged)]' : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'}`}>{KEY_LABELS[key]}</span>)}</div>}
-              {step.kind === 'calculator' && <div className="mt-2 flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => { setAutoWalk(false); playKeys(); }} className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2.5 py-1.5 text-[10px] font-bold text-white"><Play className="h-3 w-3" /> Replay keys</button>
-                <button type="button" onClick={() => { setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-1 rounded-md border border-[var(--border-main)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--ink-secondary)]"><RotateCcw className="h-3 w-3" /> Reset</button>
-              </div>}
-              {step.kind !== 'calculator' && <p className="mt-2 text-[10px] text-[var(--ink-muted)]">Review the sign test and update the interval in the table.</p>}
-            </section>
-
-            <div className="min-w-0">
-              <BisectionTable stepIndex={stepIndex} keyIndex={keyIndex} />
-            </div>
-          </div>
-
-          <div className="flex min-h-[48px] items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-2">
-            <button type="button" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="inline-flex min-w-[112px] items-center justify-center gap-1.5 rounded-lg border border-[var(--border-main)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)] disabled:opacity-40"><ChevronLeft className="h-4 w-4" /> Previous</button>
-            <button type="button" onClick={() => goToStep(stepIndex + 1)} disabled={stepIndex === BISECTION_STEPS.length - 1} className="inline-flex min-w-[112px] items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white disabled:opacity-40">Next step <ChevronRight className="h-4 w-4" /></button>
-          </div>
+          <section className="min-w-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 sm:rounded-xl sm:p-3">
+            <div className="flex items-center justify-between gap-1"><span className="text-[8px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">{step.kind === 'calculator' ? 'Calculator action' : step.kind === 'finish' ? 'Final answer' : step.kind === 'decision' ? 'Reasoning' : 'Work it out'}</span>{step.kind === 'calculator' && <span className="font-mono text-[8px] text-[var(--ink-muted)]">{Math.max(0, keyIndex + 1)}/{step.keys.length}</span>}</div>
+            <h4 className="mt-1 font-grotesk text-sm font-bold leading-snug text-[var(--ink-primary)] sm:text-base">{step.title}</h4><p className="mt-1 text-[10px] leading-relaxed text-[var(--ink-secondary)] sm:text-xs">{step.body}</p>
+            {step.kind !== 'calculator' && step.math && <div className="mt-2 break-words rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5 font-mono text-[10px] font-semibold text-[var(--ink-primary)] sm:text-xs">{step.math}</div>}
+            {step.kind !== 'calculator' && step.interval && <p className="mt-1 text-[9px] font-bold text-[var(--converged)]">{step.interval}</p>}
+            {step.kind === 'calculator' && <div className="mt-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1.5"><p className="text-[8px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">Enter</p><p className="mt-1 break-words font-mono text-[10px] text-[var(--ink-primary)]">{step.expression}</p><p className="mt-1 text-[9px] text-[var(--ink-muted)]">Expected: <strong className="font-mono text-[var(--ink-primary)]">{step.resultLabel} = {step.result}</strong></p></div>}
+            {step.kind === 'calculator' && <div className="mt-2 flex flex-wrap gap-1">{step.keys.map((key, index) => <span key={index} className={`rounded border px-1 py-0.5 font-mono text-[8px] font-bold ${index === keyIndex ? 'border-orange-500 bg-orange-400 text-black' : index < keyIndex ? 'border-[var(--converged-border)] bg-[var(--converged-soft)] text-[var(--converged)]' : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'}`}>{KEY_LABELS[key]}</span>)}</div>}
+            {step.kind === 'calculator' && <div className="mt-2 flex flex-wrap gap-1"><button type="button" onClick={() => { setAutoWalk(false); playKeys(); }} className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-1.5 text-[9px] font-bold text-white"><Play className="h-3 w-3" /> Replay</button><button type="button" onClick={() => { setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-1 rounded-md border border-[var(--border-main)] px-2 py-1.5 text-[9px] font-semibold text-[var(--ink-secondary)]"><RotateCcw className="h-3 w-3" /> Reset</button></div>}
+            {step.kind !== 'calculator' && <p className="mt-1.5 text-[9px] text-[var(--ink-muted)]">Use the result to update the iteration table.</p>}
+          </section>
         </div>
+        <div className="col-span-2 min-w-0 xl:col-span-1 xl:col-start-2"><BisectionTable stepIndex={stepIndex} keyIndex={keyIndex} /></div>
+        <div className="col-span-2 flex min-h-[44px] items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-2 xl:col-span-1 xl:col-start-2"><button type="button" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="inline-flex min-w-[104px] items-center justify-center gap-1 rounded-lg border border-[var(--border-main)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)] disabled:opacity-40"><ChevronLeft className="h-4 w-4" /> Previous</button><button type="button" onClick={() => goToStep(stepIndex + 1)} disabled={stepIndex === BISECTION_STEPS.length - 1} className="inline-flex min-w-[104px] items-center justify-center gap-1 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Next step <ChevronRight className="h-4 w-4" /></button></div>
       </div>
 
     </section>
