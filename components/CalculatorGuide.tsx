@@ -145,7 +145,7 @@ const KEY_LABELS: Record<KeyId, string> = {
   shift: 'SHIFT', alpha: 'ALPHA', mode: 'MODE', on: 'ON', replay: 'REPLAY', del: 'DEL', ac: 'AC',
   fraction: 'a b/c', sqrt: '√', square: 'x²', power: 'x^□', log: 'log', ln: 'ln', sin: 'sin', cos: 'cos', tan: 'tan',
   lparen: '(', rparen: ')', comma: '×10ˣ', div: '÷', mul: '×', minus: '−', plus: '+', equals: '=',
-  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.',
+  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', neg: '(−)',
 };
 
 function PhysicalCalculator({ activeKey, screen, isPlaying }: { activeKey: KeyId | null; screen: string; isPlaying: boolean }) {
@@ -191,11 +191,11 @@ function KeyCap({ id, activeKey, label, sub, tone = 'function' }: { id: KeyId; a
 }
 
 const ITERATION_ROWS = [
-  { i: '1', a: '2', b: '3', c: '2.5', fc: '−3.375', next: '[2.5, 3]', reveal: 6 },
-  { i: '2', a: '2.5', b: '3', c: '2.75', fc: '0.796875', next: '[2.5, 2.75]', reveal: 10 },
-  { i: '3', a: '2.5', b: '2.75', c: '2.625', fc: '−1.412109375', next: '[2.625, 2.75]', reveal: 14 },
-  { i: '4', a: '2.625', b: '2.75', c: '2.6875', fc: '−0.339111328125', next: '[2.6875, 2.75]', reveal: 18 },
-  { i: '5', a: '2.6875', b: '2.75', c: '2.71875', fc: '0.220916748046875', next: '[2.6875, 2.71875]', reveal: 22 },
+  { i: '1', a: '2', b: '3', fa: '−9', fb: '6', c: '2.5', fc: '−3.375', next: '[2.5, 3]', reveal: 6 },
+  { i: '2', a: '2.5', b: '3', fa: '−3.375', fb: '6', c: '2.75', fc: '0.796875', next: '[2.5, 2.75]', reveal: 10 },
+  { i: '3', a: '2.5', b: '2.75', fa: '−3.375', fb: '0.796875', c: '2.625', fc: '−1.412109375', next: '[2.625, 2.75]', reveal: 14 },
+  { i: '4', a: '2.625', b: '2.75', fa: '−1.412109375', fb: '0.796875', c: '2.6875', fc: '−0.339111328125', next: '[2.6875, 2.75]', reveal: 18 },
+  { i: '5', a: '2.6875', b: '2.75', fa: '−0.339111328125', fb: '0.796875', c: '2.71875', fc: '0.220916748046875', next: '[2.6875, 2.71875]', reveal: 22 },
 ];
 
 function BisectionTable({ stepIndex, keyIndex }: { stepIndex: number; keyIndex: number }) {
@@ -212,18 +212,18 @@ function BisectionTable({ stepIndex, keyIndex }: { stepIndex: number; keyIndex: 
         <span className="font-mono text-[10px] text-[var(--ink-muted)]">{visible.length}/5 rows calculated</span>
       </div>
       <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full min-w-[560px] text-left text-[11px]">
-          <thead><tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]"><th className="px-2 py-2">i</th><th className="px-2 py-2">a</th><th className="px-2 py-2">b</th><th className="px-2 py-2">c</th><th className="px-2 py-2">f(c)</th><th className="px-2 py-2">New interval</th></tr></thead>
+        <table className="w-full min-w-[760px] text-left text-[11px]">
+          <thead><tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]"><th className="px-2 py-2">i</th><th className="px-2 py-2">a</th><th className="px-2 py-2">b</th><th className="px-2 py-2">f(a)</th><th className="px-2 py-2">f(b)</th><th className="px-2 py-2">c</th><th className="px-2 py-2">f(c)</th><th className="px-2 py-2">New interval</th></tr></thead>
           <tbody>
-            {visible.map((row) => <tr key={row.i} className="border-b border-[var(--border-subtle)] last:border-0"><td className="px-2 py-2 font-mono">{row.i}</td><td className="px-2 py-2 font-mono">{row.a}</td><td className="px-2 py-2 font-mono">{row.b}</td><td className="px-2 py-2 font-mono font-bold text-[var(--ink-primary)]">{row.c}</td><td className="px-2 py-2 font-mono">{row.fc}</td><td className="px-2 py-2 font-mono text-[var(--converged)]">{row.next}</td></tr>)}
-            {visible.length === 0 && <tr><td colSpan={6} className="px-2 py-5 text-center text-[var(--ink-muted)]">The table will fill as each midpoint and function value is calculated.</td></tr>}
+            {visible.map((row) => <tr key={row.i} className="border-b border-[var(--border-subtle)] last:border-0"><td className="px-2 py-2 font-mono">{row.i}</td><td className="px-2 py-2 font-mono">{row.a}</td><td className="px-2 py-2 font-mono">{row.b}</td><td className="px-2 py-2 font-mono">{row.fa}</td><td className="px-2 py-2 font-mono">{row.fb}</td><td className="px-2 py-2 font-mono font-bold text-[var(--ink-primary)]">{row.c}</td><td className="px-2 py-2 font-mono">{row.fc}</td><td className="px-2 py-2 font-mono text-[var(--converged)]">{row.next}</td></tr>)}
+            {visible.length === 0 && <tr><td colSpan={8} className="px-2 py-5 text-center text-[var(--ink-muted)]">The table will fill as each midpoint and function value is calculated.</td></tr>}
           </tbody>
         </table>
       </div>
       <div className="space-y-2 sm:hidden">
         {visible.map((row) => <div key={row.i} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
           <div className="mb-2 flex items-center justify-between"><span className="text-xs font-bold text-[var(--ink-primary)]">Iteration {row.i}</span><span className="font-mono text-[10px] text-[var(--converged)]">{row.next}</span></div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]"><span className="text-[var(--ink-muted)]">a = <b className="font-mono text-[var(--ink-primary)]">{row.a}</b></span><span className="text-[var(--ink-muted)]">b = <b className="font-mono text-[var(--ink-primary)]">{row.b}</b></span><span className="text-[var(--ink-muted)]">c = <b className="font-mono text-[var(--ink-primary)]">{row.c}</b></span><span className="text-[var(--ink-muted)]">f(c) = <b className="font-mono text-[var(--ink-primary)]">{row.fc}</b></span></div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]"><span className="text-[var(--ink-muted)]">a = <b className="font-mono text-[var(--ink-primary)]">{row.a}</b></span><span className="text-[var(--ink-muted)]">b = <b className="font-mono text-[var(--ink-primary)]">{row.b}</b></span><span className="text-[var(--ink-muted)]">f(a) = <b className="font-mono text-[var(--ink-primary)]">{row.fa}</b></span><span className="text-[var(--ink-muted)]">f(b) = <b className="font-mono text-[var(--ink-primary)]">{row.fb}</b></span><span className="text-[var(--ink-muted)]">c = <b className="font-mono text-[var(--ink-primary)]">{row.c}</b></span><span className="text-[var(--ink-muted)]">f(c) = <b className="font-mono text-[var(--ink-primary)]">{row.fc}</b></span></div>
         </div>)}
         {visible.length === 0 && <p className="py-4 text-center text-xs text-[var(--ink-muted)]">Your iteration rows appear here as you work through the example.</p>}
       </div>
@@ -264,7 +264,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
       const done = window.setTimeout(() => setIsPlaying(false), 650);
       return () => window.clearTimeout(done);
     }
-    const timer = window.setTimeout(() => setKeyIndex((index) => index + 1), 850);
+    const timer = window.setTimeout(() => setKeyIndex((index) => index + 1), 900);
     return () => window.clearTimeout(timer);
   }, [isPlaying, isCalculatorStep, keyIndex, step]);
 
