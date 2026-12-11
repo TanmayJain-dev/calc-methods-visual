@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Check, Copy, ExternalLink, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Copy, ExternalLink, GripHorizontal, Sparkles, X } from 'lucide-react';
 import {
   AHEAD_COURSE_URL,
   type AheadCoupon,
@@ -9,17 +9,121 @@ import {
   reportUniqueCouponCopy,
 } from '../lib/aheadCoupon';
 
+interface Pos {
+  x: number;
+  y: number;
+}
+
+const STORAGE_KEY = 'calcmethods-ahead-bubble-pos-v1';
+
 /**
- * Unobtrusive hanging medallion below the top bar promoting the Computational Methods
- * course on AheadOfficial with a fresh 50/50 coupon roll on each click.
- * Always remains visible on desktop and mobile.
+ * Draggable AheadOfficial medallion promo bubble.
+ * Can be dragged freely anywhere inside the viewport (desktop + touch),
+ * cleanly anchors the coupon popup inside screen bounds, and stays visible.
  */
 export function AheadPromoWidget() {
   const [couponCode, setCouponCode] = useState<AheadCoupon>('AHDGARV');
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [pos, setPos] = useState<Pos | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
-  const handleTogglePopover = () => {
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
+
+  const clampPos = (x: number, y: number): Pos => {
+    const bw = bubbleRef.current?.offsetWidth || 56;
+    const bh = bubbleRef.current?.offsetHeight || 56;
+    const maxX = Math.max(8, window.innerWidth - bw - 8);
+    const maxY = Math.max(8, window.innerHeight - bh - 8);
+    return {
+      x: Math.min(Math.max(8, x), maxX),
+      y: Math.min(Math.max(8, y), maxY),
+    };
+  };
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed?.x === 'number' && typeof parsed?.y === 'number') {
+          setPos(clampPos(parsed.x, parsed.y));
+          return;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    const handleResize = () => {
+      setPos((prev) => (prev ? clampPos(prev.x, prev.y) : prev));
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const el = bubbleRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: rect.left,
+      origY: rect.top,
+      moved: false,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved && Math.hypot(dx, dy) > 5) {
+      d.moved = true;
+      setIsDragging(true);
+    }
+    if (d.moved) {
+      setPos(clampPos(d.origX + dx, d.origY + dy));
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    dragRef.current = null;
+    try {
+      bubbleRef.current?.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore release errors
+    }
+
+    if (d.moved) {
+      setIsDragging(false);
+      setPos((curr) => {
+        if (curr) {
+          try {
+            window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(curr));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        return curr;
+      });
+      return;
+    }
+
+    // Genuine tap / click toggles popover and rolls 50/50 coupon
     setPopoverOpen((prev) => {
       const next = !prev;
       if (next) {
@@ -42,38 +146,96 @@ export function AheadPromoWidget() {
     }
   };
 
+  // Compute smart viewport-safe popup placement relative to current bubble position
+  const getPopoverStyle = (): React.CSSProperties | undefined => {
+    if (!pos || typeof window === 'undefined') return undefined;
+    const openRightSide = pos.x < window.innerWidth / 2;
+    const openBelow = pos.y < window.innerHeight / 2;
+    const top = openBelow ? Math.min(pos.y + 68, window.innerHeight - 270) : undefined;
+    const bottom = !openBelow ? Math.min(window.innerHeight - pos.y + 12, window.innerHeight - 270) : undefined;
+    return {
+      top: top !== undefined ? Math.max(12, top) : undefined,
+      bottom: bottom !== undefined ? Math.max(12, bottom) : undefined,
+      left: openRightSide ? Math.max(12, Math.min(pos.x, window.innerWidth - 348)) : undefined,
+      right: !openRightSide ? Math.max(12, Math.min(window.innerWidth - pos.x - 56, window.innerWidth - 348)) : undefined,
+    };
+  };
+
   return (
     <>
-      {/* Gentle Hanging Balloon / Lantern Medallion (bottom-right above tab bar on mobile, top-right on md+) */}
+      {/* Movable Bubble (default anchored bottom-right on phones, top-right lantern on desktop until dragged) */}
       <div
-        className="fixed bottom-16 right-3 md:bottom-auto md:top-14 md:right-5 z-25 flex flex-col items-center pointer-events-none select-none"
-        aria-label="AheadOfficial Course Offer"
+        ref={bubbleRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        style={
+          pos
+            ? { left: `${pos.x}px`, top: `${pos.y}px` }
+            : undefined
+        }
+        className={`fixed z-35 flex flex-col items-center select-none touch-none ${
+          isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab'
+        } ${
+          pos
+            ? ''
+            : 'bottom-16 right-3 md:bottom-auto md:top-14 md:right-5'
+        }`}
+        aria-label="AheadOfficial Course Offer (Drag to move anywhere, tap to open)"
       >
-        <div className="hidden md:block w-[1.5px] h-9 bg-gradient-to-b from-[#0B2E96] via-[#26C6F9] to-[#0B2E96] opacity-75" />
+        {!pos && (
+          <div className="hidden md:block w-[1.5px] h-8 bg-gradient-to-b from-[#0B2E96] via-[#26C6F9] to-[#0B2E96] opacity-75 pointer-events-none" />
+        )}
 
-        <div className="relative pointer-events-auto">
+        <div className="relative group">
           <button
             type="button"
-            onClick={handleTogglePopover}
-            title="Computational Methods Full Course on AheadOfficial • Click for discount code"
-            className="w-11 h-11 md:w-14 md:h-14 rounded-full bg-gradient-to-br from-[#0A1C4A] via-[#0B2E96] to-[#061233] border-2 border-[#26C6F9]/80 shadow-[0_10px_28px_rgba(11,46,150,0.45)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform motion-safe:animate-[aheadSway_4.5s_ease-in-out_infinite] hover:[animation-play-state:paused]"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setPopoverOpen((p) => {
+                  const next = !p;
+                  if (next) {
+                    setCouponCode(pickRandomAheadCoupon());
+                    setCopied(false);
+                  }
+                  return next;
+                });
+              }
+            }}
+            title="Drag anywhere or click for AheadOfficial discount code"
+            className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-gradient-to-br from-[#0A1C4A] via-[#0B2E96] to-[#061233] border-2 border-[#26C6F9]/80 shadow-[0_10px_28px_rgba(11,46,150,0.45)] flex items-center justify-center hover:scale-105 transition-transform motion-safe:animate-[aheadSway_4.5s_ease-in-out_infinite] hover:[animation-play-state:paused] pointer-events-none"
           >
             <img
               src="/brand/ahead-icon.svg"
               alt="Ahead Course"
-              className="w-6 h-6 md:w-8 md:h-8 rounded"
+              className="w-6 h-6 md:w-8 md:h-8 rounded pointer-events-none"
+              draggable={false}
             />
             <span className="absolute -bottom-1.5 px-1.5 py-[1px] rounded-full bg-[#26C6F9] text-[#061233] font-mono text-[8.5px] md:text-[9px] font-extrabold tracking-tight shadow">
               OFFER
             </span>
           </button>
+
+          {/* Subtle drag affordance chip on hover */}
+          <span
+            className="hidden sm:flex items-center justify-center absolute -top-2 -left-1 w-5 h-5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-main)] text-[var(--ink-muted)] shadow-xs opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
+            aria-hidden="true"
+          >
+            <GripHorizontal className="w-3 h-3" />
+          </span>
         </div>
       </div>
 
       {/* Compact Floating Popover Card */}
       {popoverOpen && (
         <div
-          className="fixed bottom-[124px] md:bottom-auto md:top-[124px] right-3 sm:right-6 z-40 w-[calc(100vw-1.5rem)] max-w-[336px] rounded-2xl border border-[#26C6F9]/40 bg-[var(--bg-surface)] shadow-[0_20px_50px_rgba(6,18,51,0.35)] overflow-hidden"
+          style={getPopoverStyle()}
+          className={`fixed z-40 w-[calc(100vw-1.5rem)] max-w-[336px] rounded-2xl border border-[#26C6F9]/40 bg-[var(--bg-surface)] shadow-[0_20px_50px_rgba(6,18,51,0.35)] overflow-hidden ${
+            pos ? '' : 'bottom-[124px] md:bottom-auto md:top-[124px] right-3 sm:right-6'
+          }`}
           role="dialog"
           aria-label="AheadOfficial Course Discount"
         >
@@ -137,7 +299,7 @@ export function AheadPromoWidget() {
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-                Have fun studying!
+                Tip: Drag the bubble anywhere!
               </span>
               <a
                 href={AHEAD_COURSE_URL}

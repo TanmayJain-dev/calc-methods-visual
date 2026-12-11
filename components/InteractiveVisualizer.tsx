@@ -2168,7 +2168,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
                   Live Quadrature Comparison on [{Math.min(paramA, paramB)}, {Math.max(paramA, paramB)}]
                 </span>
                 <span className="text-[var(--converged)] tabular-nums">
-                  Reference Exact &approx; {quadResult.reference.toFixed(6)}
+                  Reference Exact ≈ {quadResult.reference.toFixed(6)}
                 </span>
               </div>
               <p className="text-xs text-[var(--ink-secondary)]">

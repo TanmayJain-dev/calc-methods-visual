@@ -654,7 +654,7 @@ function StudioWorkspace() {
 
               {hasCalculatorGuide(activeTopic.id) && (
                 <LearningSection
-                  title="Solve with your calculator (Casio fx-991ES PLUS 2nd Ed.)"
+                  title="Solve with your calculator (fx-991ES / EX / CW / MS)"
                   description={getCalculatorSubtitle(activeTopic.id)}
                   defaultOpen={false}
                 >
