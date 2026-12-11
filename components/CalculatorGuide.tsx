@@ -15,15 +15,15 @@ const KEY_ROWS: KeyDef[][] = [
   [
     { id: 'shift', label: 'SHIFT', tone: 'control' },
     { id: 'alpha', label: 'ALPHA', tone: 'control' },
+    { id: 'replay', label: 'REPLAY', sub: '▲ ▼ ◀ ▶', tone: 'control' },
     { id: 'mode', label: 'MODE', sub: 'SETUP', tone: 'control' },
     { id: 'on', label: 'ON', tone: 'control' },
   ],
   [
-    { id: 'replay', label: 'REPLAY', sub: '▲ ▼ ◀ ▶', tone: 'control' },
-    { id: 'replay', label: 'REPLAY', tone: 'control' },
-    { id: 'replay', label: 'REPLAY', tone: 'control' },
-    { id: 'del', label: 'DEL', tone: 'control' },
-    { id: 'ac', label: 'AC', tone: 'control' },
+    { id: 'del', label: 'CALC', sub: 'SOLVE', tone: 'function' },
+    { id: 'fraction', label: '∫ / □', tone: 'function' },
+    { id: 'power', label: 'x⁻¹', tone: 'function' },
+    { id: 'log', label: 'log□', tone: 'function' },
   ],
   [
     { id: 'fraction', label: 'a b/c', sub: 'd/c', tone: 'function' },
@@ -31,20 +31,29 @@ const KEY_ROWS: KeyDef[][] = [
     { id: 'square', label: 'x²', sub: '³√', tone: 'function' },
     { id: 'power', label: 'x^□', sub: 'x⁻¹', tone: 'function' },
     { id: 'log', label: 'log', sub: '10ˣ', tone: 'function' },
+    { id: 'ln', label: 'ln', sub: 'eˣ', tone: 'function' },
   ],
   [
-    { id: 'ln', label: 'ln', sub: 'eˣ', tone: 'function' },
-    { id: 'sin', label: 'sin', sub: 'sin⁻¹', tone: 'function' },
+    { id: 'neg', label: '(−)', tone: 'operator' },
+    { id: 'comma', label: '° ′ ″', tone: 'function' },
+    { id: 'sin', label: 'hyp / sin', sub: 'sin⁻¹', tone: 'function' },
     { id: 'cos', label: 'cos', sub: 'cos⁻¹', tone: 'function' },
     { id: 'tan', label: 'tan', sub: 'tan⁻¹', tone: 'function' },
-    { id: 'lparen', label: '(', tone: 'operator' },
   ],
   [
+    { id: 'del', label: 'RCL', sub: 'STO', tone: 'function' },
+    { id: 'comma', label: 'ENG', tone: 'function' },
+    { id: 'lparen', label: '(', tone: 'operator' },
     { id: 'rparen', label: ')', tone: 'operator' },
+    { id: 'fraction', label: 'S⇔D', tone: 'function' },
+    { id: 'plus', label: 'M+', tone: 'function' },
+  ],
+  [
     { id: 'n7', label: '7', tone: 'number' },
     { id: 'n8', label: '8', tone: 'number' },
     { id: 'n9', label: '9', tone: 'number' },
     { id: 'del', label: 'DEL', tone: 'control' },
+    { id: 'ac', label: 'AC', tone: 'control' },
   ],
   [
     { id: 'n4', label: '4', tone: 'number' },
@@ -64,15 +73,15 @@ const KEY_ROWS: KeyDef[][] = [
     { id: 'n0', label: '0', tone: 'number' },
     { id: 'dot', label: '.', tone: 'number' },
     { id: 'comma', label: '×10ˣ', tone: 'function' },
-    { id: 'neg', label: '(−)', tone: 'operator' },
+    { id: 'equals', label: 'Ans', tone: 'function' },
     { id: 'equals', label: '=', tone: 'operator' },
   ],
 ];
 
 type Model = { id: string; label: string; family: string; ready: boolean; note: string };
 const MODELS: Model[] = [
-  { id: 'fx-991es-plus-original', label: 'Casio fx-991ES PLUS (original)', family: 'ES PLUS', ready: true, note: 'First-generation ES PLUS layout.' },
-  { id: 'fx-991es-plus-2', label: 'Casio fx-991ES PLUS-2 (2nd edition)', family: 'ES PLUS', ready: false, note: 'Separate profile; keypad and regional variant still need checking.' },
+  { id: 'fx-991es-plus-original', label: 'Casio fx-991ES PLUS (1st edition)', family: 'ES PLUS', ready: false, note: 'First-edition layout is a separate profile.' },
+  { id: 'fx-991es-plus-2', label: 'Casio fx-991ES PLUS (2nd edition)', family: 'ES PLUS · 2nd edition', ready: true, note: 'Keypad reference matched against your uploaded photograph; physical key behaviour still needs testing.' },
   { id: 'fx-991cw', label: 'Casio fx-991CW', family: 'ClassWiz CW', ready: false, note: 'Redesigned keypad and icon-based HOME menu. Its key positions are not interchangeable with ES PLUS.' },
   { id: 'fx-991ex', label: 'Casio fx-991EX', family: 'ClassWiz EX', ready: false, note: 'Earlier ClassWiz keypad and menu system; separate profile required.' },
   { id: 'fx-991ms-2', label: 'Casio fx-991MS-2', family: 'MS', ready: false, note: 'Older two-line display and different input conventions.' },
@@ -141,47 +150,76 @@ const KEY_LABELS: Record<KeyId, string> = {
 
 function PhysicalCalculator({ activeKey, screen, isPlaying }: { activeKey: KeyId | null; screen: string; isPlaying: boolean }) {
   return (
-    <div className="mx-auto w-full max-w-[340px] rounded-[28px] border border-[#a7a7a7] bg-gradient-to-br from-[#e6e6e6] via-[#cfcfcf] to-[#b8b8b8] p-3 shadow-[0_16px_35px_rgba(0,0,0,0.22)]">
-      <div className="rounded-[19px] border border-[#9b9b9b] bg-gradient-to-b from-[#e8e8e8] to-[#d0d0d0] p-3">
-        <div className="flex items-center justify-between text-[9px] font-bold tracking-[0.16em] text-[#343434]">
-          <span>CASIO</span><span>fx-991ES PLUS</span>
+    <div className="mx-auto w-full max-w-[390px] rounded-[30px] border border-[#171717] bg-gradient-to-br from-[#343434] via-[#171717] to-[#080808] p-3 shadow-[0_18px_36px_rgba(0,0,0,0.3)] sm:p-4">
+      <div className="rounded-[22px] bg-[#191919] px-3 pb-4 pt-4 sm:px-4">
+        <div className="flex items-start justify-between gap-3 px-1 text-white">
+          <div><div className="text-[20px] font-black leading-none tracking-tight">CASIO</div><div className="mt-2 text-[11px] font-bold leading-tight">fx-991ES PLUS</div><div className="text-[9px] italic text-[#bdbdbd]">NATURAL-V.P.A.M.</div></div>
+          <div className="w-[42%] pt-1"><div className="h-[48px] rounded-md border-[5px] border-[#080808] bg-[#aeb9a4] px-2 py-1 shadow-inner sm:h-[56px]"><div className="text-right text-[7px] text-[#52604b]">Math&nbsp;&nbsp; D</div><div className="mt-1 overflow-hidden text-right font-mono text-[11px] font-semibold leading-tight text-[#20291e] sm:text-[13px]">{screen || '0'}</div></div><div className="mt-1 text-right text-[7px] text-[#c9c9c9]">2nd edition</div></div>
         </div>
-        <div className="mt-2 h-[84px] overflow-hidden rounded-md border-[5px] border-[#777] bg-[#c7d0bd] px-3 py-2 shadow-inner">
-          <div className="flex justify-between text-[8px] font-mono text-[#4d5948]"><span>{isPlaying ? 'Math' : 'Math'}</span><span> D</span></div>
-          <div className="mt-2 flex h-[42px] items-center justify-center overflow-hidden text-center font-mono text-[13px] font-semibold leading-tight text-[#1e2a1d]">
-            <span className="max-w-full break-all">{screen || '0'}</span>
-          </div>
+        <div className="mt-4 grid grid-cols-[1fr_1fr_1.5fr_1fr_1fr] items-center gap-1.5 px-1">
+          {(['shift','alpha','replay','mode','on'] as KeyId[]).map((id) => <KeyCap key={id} id={id} activeKey={activeKey} label={id === 'replay' ? '✥' : id.toUpperCase()} sub={id === 'mode' ? 'SETUP' : undefined} />)}
         </div>
-        <div className="mt-2 flex items-center justify-between px-1 text-[8px] font-bold tracking-wide text-[#4b4b4b]">
-          <span>NATURAL-V.P.A.M.</span><span>SCIENTIFIC CALCULATOR</span>
-        </div>
-        <div className="mt-2 flex h-5 items-center justify-center gap-1.5">
-          <span className="h-2 w-12 rounded-sm border border-[#888] bg-[#777]" />
-          <span className="h-2 w-12 rounded-sm border border-[#888] bg-[#777]" />
-        </div>
-        <div className="mt-1 space-y-[6px]">
-          {KEY_ROWS.map((row, rowIndex) => (
-            <div key={rowIndex} className="grid grid-cols-5 gap-[5px]">
-              {row.map((key, index) => {
-                const active = activeKey === key.id;
-                return (
-                  <div key={`${key.id}-${index}`} className={`${row.length === 4 ? 'col-span-1' : ''} relative flex min-h-[34px] flex-col items-center justify-center rounded-[7px] border px-0.5 shadow-[0_2px_0_rgba(0,0,0,0.28)] transition-all duration-150 ${key.tone === 'number' ? 'border-[#555] bg-gradient-to-b from-[#454545] to-[#222] text-white' : key.tone === 'function' ? 'border-[#777] bg-gradient-to-b from-[#fafafa] to-[#d7d7d7] text-[#242424]' : key.tone === 'operator' ? 'border-[#777] bg-gradient-to-b from-[#ededed] to-[#c7c7c7] text-[#222]' : 'border-[#666] bg-gradient-to-b from-[#dedede] to-[#bdbdbd] text-[#333]'} ${active ? 'z-10 -translate-y-1 scale-105 !border-amber-400 !bg-amber-300 !text-[#171717] shadow-[0_0_0_3px_rgba(251,191,36,0.38),0_4px_0_rgba(0,0,0,0.25)]' : ''}`}>
-                    {key.sub && <span className="absolute -top-[8px] text-[6px] font-semibold text-[#8a3a20]">{key.sub}</span>}
-                    <span className="text-[9px] font-bold leading-none">{key.label}</span>
-                  </div>
-                );
-              })}
+        <div className="mt-3 space-y-2">
+          {KEY_ROWS.slice(1).map((row, rowIndex) => (
+            <div key={rowIndex} className={row.length === 4 ? 'grid grid-cols-4 gap-1.5' : row.length === 6 ? 'grid grid-cols-6 gap-1' : 'grid grid-cols-5 gap-1.5'}>
+              {row.map((key, index) => <KeyCap key={rowIndex + '-' + index} id={key.id} activeKey={activeKey} label={key.label} sub={key.sub} tone={key.tone} />)}
             </div>
           ))}
         </div>
-        <div className="mt-3 text-center text-[7px] font-semibold tracking-[0.18em] text-[#4d4d4d]">TWO-WAY POWER · SOLAR</div>
       </div>
+      <div className="px-2 pt-2 text-center text-[8px] font-semibold tracking-[0.18em] text-[#c8c8c8]">TWO-WAY POWER · SOLAR</div>
     </div>
   );
 }
 
+function KeyCap({ id, activeKey, label, sub, tone = 'function' }: { id: KeyId; activeKey: KeyId | null; label: string; sub?: string; tone?: KeyDef['tone'] }) {
+  const active = activeKey === id;
+  return (
+    <div className={`relative flex min-w-0 min-h-[34px] flex-col items-center justify-center rounded-[7px] border px-0.5 text-center shadow-[0_2px_0_rgba(0,0,0,0.55)] transition-all duration-300 sm:min-h-[39px] ${tone === 'number' ? 'border-[#555] bg-gradient-to-b from-[#696969] to-[#424242] text-white' : tone === 'operator' ? 'border-[#555] bg-gradient-to-b from-[#777] to-[#454545] text-white' : tone === 'control' ? 'border-[#444] bg-gradient-to-b from-[#d5d5d5] to-[#a8a8a8] text-[#171717]' : 'border-[#080808] bg-gradient-to-b from-[#252525] to-[#101010] text-[#f0f0f0]'} ${active ? 'z-10 translate-y-[2px] scale-[1.06] !border-orange-300 !bg-gradient-to-b !from-orange-300 !to-orange-500 !text-[#17100a] shadow-[0_0_0_3px_rgba(249,115,22,0.35),0_1px_0_rgba(0,0,0,0.5)]' : ''}`}>
+      {sub && <span className="absolute -top-[7px] whitespace-nowrap text-[6px] font-semibold text-[#d6bd57]">{sub}</span>}
+      <span className="truncate text-[9px] font-bold leading-none sm:text-[10px]">{label}</span>
+    </div>
+  );
+}
+
+const ITERATION_ROWS = [
+  { i: '1', a: '2', b: '3', c: '2.5', fc: '−3.375', next: '[2.5, 3]', reveal: 6 },
+  { i: '2', a: '2.5', b: '3', c: '2.75', fc: '0.796875', next: '[2.5, 2.75]', reveal: 10 },
+  { i: '3', a: '2.5', b: '2.75', c: '2.625', fc: '−1.412109375', next: '[2.625, 2.75]', reveal: 14 },
+  { i: '4', a: '2.625', b: '2.75', c: '2.6875', fc: '−0.339111328125', next: '[2.6875, 2.75]', reveal: 18 },
+  { i: '5', a: '2.6875', b: '2.75', c: '2.71875', fc: '0.220916748046875', next: '[2.6875, 2.71875]', reveal: 22 },
+];
+
+function BisectionTable({ stepIndex }: { stepIndex: number }) {
+  const visible = ITERATION_ROWS.filter((row) => stepIndex >= row.reveal);
+  return (
+    <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-3 sm:p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent)]">Working table</p><h4 className="text-sm font-bold text-[var(--ink-primary)]">Bisection iterations</h4></div>
+        <span className="font-mono text-[10px] text-[var(--ink-muted)]">{visible.length}/5 rows calculated</span>
+      </div>
+      <div className="hidden overflow-x-auto sm:block">
+        <table className="w-full min-w-[560px] text-left text-[11px]">
+          <thead><tr className="border-b border-[var(--border-main)] text-[var(--ink-muted)]"><th className="px-2 py-2">i</th><th className="px-2 py-2">a</th><th className="px-2 py-2">b</th><th className="px-2 py-2">c</th><th className="px-2 py-2">f(c)</th><th className="px-2 py-2">New interval</th></tr></thead>
+          <tbody>
+            {visible.map((row) => <tr key={row.i} className="border-b border-[var(--border-subtle)] last:border-0"><td className="px-2 py-2 font-mono">{row.i}</td><td className="px-2 py-2 font-mono">{row.a}</td><td className="px-2 py-2 font-mono">{row.b}</td><td className="px-2 py-2 font-mono font-bold text-[var(--ink-primary)]">{row.c}</td><td className="px-2 py-2 font-mono">{row.fc}</td><td className="px-2 py-2 font-mono text-[var(--converged)]">{row.next}</td></tr>)}
+            {visible.length === 0 && <tr><td colSpan={6} className="px-2 py-5 text-center text-[var(--ink-muted)]">The table will fill as each midpoint and function value is calculated.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className="space-y-2 sm:hidden">
+        {visible.map((row) => <div key={row.i} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
+          <div className="mb-2 flex items-center justify-between"><span className="text-xs font-bold text-[var(--ink-primary)]">Iteration {row.i}</span><span className="font-mono text-[10px] text-[var(--converged)]">{row.next}</span></div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]"><span className="text-[var(--ink-muted)]">a = <b className="font-mono text-[var(--ink-primary)]">{row.a}</b></span><span className="text-[var(--ink-muted)]">b = <b className="font-mono text-[var(--ink-primary)]">{row.b}</b></span><span className="text-[var(--ink-muted)]">c = <b className="font-mono text-[var(--ink-primary)]">{row.c}</b></span><span className="text-[var(--ink-muted)]">f(c) = <b className="font-mono text-[var(--ink-primary)]">{row.fc}</b></span></div>
+        </div>)}
+        {visible.length === 0 && <p className="py-4 text-center text-xs text-[var(--ink-muted)]">Your iteration rows appear here as you work through the example.</p>}
+      </div>
+    </section>
+  );
+}
+
 export function CalculatorGuide({ topicId }: { topicId: string }) {
-  const [modelId, setModelId] = useState('fx-991es-plus-original');
+  const [modelId, setModelId] = useState('fx-991es-plus-2');
   const [stepIndex, setStepIndex] = useState(0);
   const [keyIndex, setKeyIndex] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -213,7 +251,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
       const done = window.setTimeout(() => setIsPlaying(false), 650);
       return () => window.clearTimeout(done);
     }
-    const timer = window.setTimeout(() => setKeyIndex((index) => index + 1), 520);
+    const timer = window.setTimeout(() => setKeyIndex((index) => index + 1), 850);
     return () => window.clearTimeout(timer);
   }, [isPlaying, isCalculatorStep, keyIndex, step]);
 
@@ -261,13 +299,15 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(290px,340px)]">
+      <div className="grid grid-cols-1 gap-4 p-3 sm:gap-5 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,390px)]">
         <div className="min-w-0 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">{selectedModel.family} · {selectedModel.ready ? 'layout reference' : 'profile pending'}</span>
             <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">Step {stepIndex + 1} / {BISECTION_STEPS.length}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]"><div className="h-full rounded-full bg-[var(--accent)] transition-all duration-300" style={{ width: `${((stepIndex + 1) / BISECTION_STEPS.length) * 100}%` }} /></div>
+
+          <BisectionTable stepIndex={stepIndex} />
 
           <div className="min-h-[210px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 sm:p-5">
             <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ink-muted)]">{step.kind === 'calculator' ? 'Calculator action' : step.kind === 'finish' ? 'Final answer' : step.kind === 'decision' ? 'Reasoning checkpoint' : 'Work it out'}</div>
@@ -298,14 +338,14 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
           </div>
         </div>
 
-        <div className="lg:sticky lg:top-4 lg:self-start">
-          <div className="mb-3 flex items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ink-muted)]">Live calculator view</p><p className="text-xs text-[var(--ink-secondary)]">Highlighted key = press now</p></div><span className="rounded-full bg-[var(--bg-subtle)] px-2 py-1 text-[9px] font-bold text-[var(--ink-muted)]">FX-991ES PLUS</span></div>
+        <div className="order-first lg:order-last lg:sticky lg:top-4 lg:self-start">
+          <div className="mb-3 flex items-center justify-between gap-2"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ink-muted)]">Live calculator view</p><p className="text-xs text-[var(--ink-secondary)]">Highlighted key = press now</p></div><span className="rounded-full bg-[var(--bg-subtle)] px-2 py-1 text-[9px] font-bold text-[var(--ink-muted)]">FX-991ES PLUS · 2ND ED.</span></div>
           {selectedModel.ready ? <PhysicalCalculator activeKey={activeKey} screen={screen} isPlaying={isPlaying} /> : <div className="rounded-2xl border border-dashed border-[var(--border-main)] bg-[var(--bg-elevated)] p-6 text-center"><Info className="mx-auto h-6 w-6 text-[var(--ink-muted)]" /><p className="mt-3 text-sm font-bold text-[var(--ink-primary)]">This keypad profile is not ready yet</p><p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">{selectedModel.note}</p></div>}
-          {selectedModel.ready && <p className="mt-3 text-[10px] leading-relaxed text-[var(--ink-muted)]">Illustrative reconstruction of the original ES PLUS keypad based on Casio’s official manual. Keycap printing and regional cosmetic details may vary.</p>}
+          {selectedModel.ready && <p className="mt-3 text-[10px] leading-relaxed text-[var(--ink-muted)]">Keypad arrangement is based on the fx-991ES PLUS 2nd-edition photo you supplied. This is still a CSS reconstruction, not a photograph or a physically tested simulator.</p>}
         </div>
       </div>
       <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3 text-[10px] leading-relaxed text-[var(--ink-muted)] sm:px-5">
-        Key layout reference: <a className="underline underline-offset-2" href="https://support.casio.com/storage/en/manual/pdf/EN/004/fx-570_991ES_PLUS_EN.pdf" target="_blank" rel="noopener noreferrer">Casio fx-991ES PLUS User’s Guide</a>. The guide has not yet been physically tested on a calculator. Please compare the highlighted keypad and displays with your own unit and report any mismatch.
+        Keypad visual reference: your uploaded fx-991ES PLUS 2nd-edition photograph. The walkthrough remains an instructional simulation; please verify the actual key sequence on your calculator before relying on it in an exam.
       </div>
     </section>
   );
