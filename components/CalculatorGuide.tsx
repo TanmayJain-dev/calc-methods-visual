@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calculator, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, CheckCircle2, Info } from 'lucide-react';
+import { Calculator, ChevronLeft, ChevronRight, Play, Pause, RotateCcw, Info } from 'lucide-react';
 
 type KeyId =
   | 'shift' | 'alpha' | 'mode' | 'on' | 'replay' | 'del' | 'ac'
@@ -9,75 +9,6 @@ type KeyId =
   | 'lparen' | 'rparen' | 'comma' | 'div' | 'mul' | 'minus' | 'plus' | 'equals'
   | 'n0' | 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' | 'n7' | 'n8' | 'n9' | 'dot' | 'neg'
   | 'calc' | 'integral' | 'inverse' | 'logbase' | 'dms' | 'rcl' | 'eng' | 'sd' | 'memory' | 'ans';
-
-type KeyDef = { id: KeyId; label: string; sub?: string; tone?: 'function' | 'control' | 'operator' | 'number' };
-
-const KEY_ROWS: KeyDef[][] = [
-  [
-    { id: 'shift', label: 'SHIFT', tone: 'control' },
-    { id: 'alpha', label: 'ALPHA', tone: 'control' },
-    { id: 'replay', label: 'REPLAY', sub: '▲ ▼ ◀ ▶', tone: 'control' },
-    { id: 'mode', label: 'MODE', sub: 'SETUP', tone: 'control' },
-    { id: 'on', label: 'ON', tone: 'control' },
-  ],
-  [
-    { id: 'calc', label: 'CALC', sub: 'SOLVE', tone: 'function' },
-    { id: 'integral', label: '∫ / □', tone: 'function' },
-    { id: 'inverse', label: 'x⁻¹', tone: 'function' },
-    { id: 'logbase', label: 'log□', tone: 'function' },
-  ],
-  [
-    { id: 'fraction', label: 'a b/c', sub: 'd/c', tone: 'function' },
-    { id: 'sqrt', label: '√', tone: 'function' },
-    { id: 'square', label: 'x²', sub: '³√', tone: 'function' },
-    { id: 'power', label: 'x^□', sub: 'x⁻¹', tone: 'function' },
-    { id: 'log', label: 'log', sub: '10ˣ', tone: 'function' },
-    { id: 'ln', label: 'ln', sub: 'eˣ', tone: 'function' },
-  ],
-  [
-    { id: 'neg', label: '(−)', tone: 'operator' },
-    { id: 'dms', label: '° ′ ″', tone: 'function' },
-    { id: 'sin', label: 'hyp / sin', sub: 'sin⁻¹', tone: 'function' },
-    { id: 'cos', label: 'cos', sub: 'cos⁻¹', tone: 'function' },
-    { id: 'tan', label: 'tan', sub: 'tan⁻¹', tone: 'function' },
-  ],
-  [
-    { id: 'rcl', label: 'RCL', sub: 'STO', tone: 'function' },
-    { id: 'eng', label: 'ENG', tone: 'function' },
-    { id: 'lparen', label: '(', tone: 'operator' },
-    { id: 'rparen', label: ')', tone: 'operator' },
-    { id: 'sd', label: 'S⇔D', tone: 'function' },
-    { id: 'memory', label: 'M+', tone: 'function' },
-  ],
-  [
-    { id: 'n7', label: '7', tone: 'number' },
-    { id: 'n8', label: '8', tone: 'number' },
-    { id: 'n9', label: '9', tone: 'number' },
-    { id: 'del', label: 'DEL', tone: 'control' },
-    { id: 'ac', label: 'AC', tone: 'control' },
-  ],
-  [
-    { id: 'n4', label: '4', tone: 'number' },
-    { id: 'n5', label: '5', tone: 'number' },
-    { id: 'n6', label: '6', tone: 'number' },
-    { id: 'mul', label: '×', tone: 'operator' },
-    { id: 'div', label: '÷', tone: 'operator' },
-  ],
-  [
-    { id: 'n1', label: '1', tone: 'number' },
-    { id: 'n2', label: '2', tone: 'number' },
-    { id: 'n3', label: '3', tone: 'number' },
-    { id: 'plus', label: '+', tone: 'operator' },
-    { id: 'minus', label: '−', tone: 'operator' },
-  ],
-  [
-    { id: 'n0', label: '0', tone: 'number' },
-    { id: 'dot', label: '.', tone: 'number' },
-    { id: 'comma', label: '×10ˣ', tone: 'function' },
-    { id: 'ans', label: 'Ans', tone: 'function' },
-    { id: 'equals', label: '=', tone: 'operator' },
-  ],
-];
 
 type Model = { id: string; label: string; family: string; ready: boolean; note: string };
 const MODELS: Model[] = [
