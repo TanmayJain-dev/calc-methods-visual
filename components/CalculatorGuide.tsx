@@ -138,7 +138,7 @@ const BISECTION_STEPS: Step[] = [
 
 const KEY_INPUT: Partial<Record<KeyId, string>> = {
   lparen: '(', rparen: ')', comma: 'E', div: '÷', mul: '×', minus: '−', plus: '+',
-  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', neg: '(−)', power: '^', neg: '−',
+  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', neg: '(−)', power: '^',
 };
 
 const KEY_LABELS: Record<KeyId, string> = {
@@ -156,8 +156,16 @@ function PhysicalCalculator({ activeKey, screen, isPlaying }: { activeKey: KeyId
           <div><div className="text-[20px] font-black leading-none tracking-tight">CASIO</div><div className="mt-2 text-[11px] font-bold leading-tight">fx-991ES PLUS</div><div className="text-[9px] italic text-[#bdbdbd]">NATURAL-V.P.A.M.</div></div>
           <div className="w-[42%] pt-1"><div className="h-[48px] rounded-md border-[5px] border-[#080808] bg-[#aeb9a4] px-2 py-1 shadow-inner sm:h-[56px]"><div className="text-right text-[7px] text-[#52604b]">Math&nbsp;&nbsp; D</div><div className="mt-1 overflow-hidden text-right font-mono text-[11px] font-semibold leading-tight text-[#20291e] sm:text-[13px]">{screen || '0'}</div></div><div className="mt-1 text-right text-[7px] text-[#c9c9c9]">2nd edition</div></div>
         </div>
-        <div className="mt-4 grid grid-cols-[1fr_1fr_1.5fr_1fr_1fr] items-center gap-1.5 px-1">
-          {(['shift','alpha','replay','mode','on'] as KeyId[]).map((id) => <KeyCap key={id} id={id} activeKey={activeKey} label={id === 'replay' ? '✥' : id.toUpperCase()} sub={id === 'mode' ? 'SETUP' : undefined} />)}
+        <div className="mt-4 grid grid-cols-[1fr_1fr_1.65fr_1fr_1fr] items-center gap-1.5 px-1">
+          <KeyCap id="shift" activeKey={activeKey} label="SHIFT" />
+          <KeyCap id="alpha" activeKey={activeKey} label="ALPHA" />
+          <div className="mx-auto grid h-[58px] w-[86px] grid-cols-3 grid-rows-3 gap-0.5 rounded-full bg-[#101010] p-1">
+            <span /><KeyCap id="replay" activeKey={activeKey} label="▲" tone="control" /><span />
+            <KeyCap id="replay" activeKey={activeKey} label="◀" tone="control" /><span className="rounded-full bg-[#242424]" /><KeyCap id="replay" activeKey={activeKey} label="▶" tone="control" />
+            <span /><KeyCap id="replay" activeKey={activeKey} label="▼" tone="control" /><span />
+          </div>
+          <KeyCap id="mode" activeKey={activeKey} label="MODE" sub="SETUP" tone="control" />
+          <KeyCap id="on" activeKey={activeKey} label="ON" tone="control" />
         </div>
         <div className="mt-3 space-y-2">
           {KEY_ROWS.slice(1).map((row, rowIndex) => (
@@ -228,7 +236,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('calcmethods-calculator-model');
-      if (saved && MODELS.some((model) => model.id === saved)) setModelId(saved);
+      if (saved && MODELS.some((model) => model.id === saved)) setModelId(saved === 'fx-991es-plus-original' ? 'fx-991es-plus-2' : saved);
     } catch {}
     setStorageReady(true);
   }, []);
