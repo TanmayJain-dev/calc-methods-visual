@@ -11,6 +11,7 @@ import { InteractiveVisualizer } from '../../components/InteractiveVisualizer';
 import { DerivationDrawer } from '../../components/DerivationDrawer';
 import { PYQCarousel } from '../../components/PYQCarousel';
 import { ExamSolverTable } from '../../components/ExamSolverTable';
+import { CalculatorGuide } from '../../components/CalculatorGuide';
 import { MockExamSimulator } from '../../components/MockExamSimulator';
 import { LinearAlgebraLab } from '../../components/LinearAlgebraLab';
 import { OdePdeLab } from '../../components/OdePdeLab';
@@ -622,6 +623,8 @@ function StudioWorkspace() {
                 recallCard={activeTopic.recallCard}
                 examSteps={activeGuide?.examSteps || []}
               />
+
+              <CalculatorGuide topicId={activeTopic.id} />
 
               <LearningSection
                 title="Interactive visual lab"
