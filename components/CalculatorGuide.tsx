@@ -198,8 +198,13 @@ const ITERATION_ROWS = [
   { i: '5', a: '2.6875', b: '2.75', c: '2.71875', fc: '0.220916748046875', next: '[2.6875, 2.71875]', reveal: 22 },
 ];
 
-function BisectionTable({ stepIndex }: { stepIndex: number }) {
-  const visible = ITERATION_ROWS.filter((row) => stepIndex >= row.reveal);
+function BisectionTable({ stepIndex, keyIndex }: { stepIndex: number; keyIndex: number }) {
+  const visible = ITERATION_ROWS.filter((row) => {
+    if (stepIndex > row.reveal) return true;
+    if (stepIndex < row.reveal) return false;
+    const revealStep = BISECTION_STEPS[row.reveal];
+    return revealStep.kind === 'calculator' && keyIndex >= revealStep.keys.length - 1;
+  });
   return (
     <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-3 sm:p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -315,7 +320,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]"><div className="h-full rounded-full bg-[var(--accent)] transition-all duration-300" style={{ width: `${((stepIndex + 1) / BISECTION_STEPS.length) * 100}%` }} /></div>
 
-          <BisectionTable stepIndex={stepIndex} />
+          <BisectionTable stepIndex={stepIndex} keyIndex={keyIndex} />
 
           <div className="min-h-[210px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 sm:p-5">
             <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--ink-muted)]">{step.kind === 'calculator' ? 'Calculator action' : step.kind === 'finish' ? 'Final answer' : step.kind === 'decision' ? 'Reasoning checkpoint' : 'Work it out'}</div>
