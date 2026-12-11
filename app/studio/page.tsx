@@ -240,15 +240,15 @@ function StudioWorkspace() {
                 startRouteMorph(router, '/');
               }}
               style={{ viewTransitionName: 'cm-brand' }}
-              className="flex items-center gap-2.5 min-w-0 hover:opacity-90 transition-opacity"
+              className="flex items-center gap-2 shrink-0 hover:opacity-90 transition-opacity"
               title="Back to CalcMethods Home"
             >
               <CalcMethodsLogo size="md" />
               <div className="min-w-0 flex flex-col">
-                <span className="font-grotesk text-base sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] truncate leading-none">
+                <span className="font-grotesk text-base sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] whitespace-nowrap leading-none">
                   CalcMethods
                 </span>
-                <span className="text-[10px] sm:text-[11px] font-medium text-[var(--ink-muted)] truncate leading-tight mt-0.5">
+                <span className="text-[10px] sm:text-[11px] font-medium text-[var(--ink-muted)] truncate max-w-[140px] lg:max-w-none leading-tight mt-0.5">
                   Computational Methods (ES-201)
                 </span>
               </div>
@@ -256,11 +256,11 @@ function StudioWorkspace() {
           </div>
 
           {/* Center Tabs */}
-          <nav className="hidden md:flex items-center gap-1 bg-[var(--bg-subtle)] p-1 rounded-lg border border-[var(--border-subtle)]">
+          <nav className="hidden md:flex items-center gap-0.5 lg:gap-1 bg-[var(--bg-subtle)] p-1 rounded-lg border border-[var(--border-subtle)] shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('methods')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-2 lg:px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
                 activeTab === 'methods'
                   ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -272,7 +272,7 @@ function StudioWorkspace() {
             <button
               type="button"
               onClick={() => setActiveTab('pyqs')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-2 lg:px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
                 activeTab === 'pyqs'
                   ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -284,7 +284,7 @@ function StudioWorkspace() {
             <button
               type="button"
               onClick={() => setActiveTab('notes')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-2 lg:px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
                 activeTab === 'notes'
                   ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -296,7 +296,7 @@ function StudioWorkspace() {
             <button
               type="button"
               onClick={() => setActiveTab('mock')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-2 lg:px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
                 activeTab === 'mock'
                   ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
