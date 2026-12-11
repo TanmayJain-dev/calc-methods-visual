@@ -303,11 +303,11 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
       </div>
 
       <div className="grid grid-cols-[minmax(112px,0.36fr)_minmax(0,0.64fr)] items-start gap-2.5 p-2.5 sm:gap-4 sm:p-4 xl:grid-cols-[minmax(220px,270px)_minmax(0,1fr)]">
-        <aside className="row-span-3 flex min-w-0 flex-col items-center gap-2 xl:sticky xl:top-3 xl:self-start">
+        <aside className="row-span-2 flex min-w-0 flex-col items-center gap-2 xl:sticky xl:top-3 xl:self-start">
           <div className="hidden w-full items-center justify-between gap-2 xl:flex"><span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">fx-991ES PLUS · 2nd edition</span></div>
           {selectedModel.ready ? <PhysicalCalculator activeKey={activeKey} screen={screen} /> : <div className="rounded-xl border border-dashed border-[var(--border-main)] p-3 text-center text-[10px] text-[var(--ink-muted)]">{selectedModel.note}</div>}
         </aside>
-        <div className="min-w-0 space-y-2">
+        <div className="flex min-h-[330px] min-w-0 flex-col space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-1.5"><span className="hidden rounded-full bg-[var(--bg-subtle)] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[var(--ink-secondary)] sm:inline-flex">{selectedModel.family}</span><span className="font-mono text-[9px] tabular-nums text-[var(--ink-muted)]">Step {stepIndex + 1}/{BISECTION_STEPS.length}</span><button type="button" onClick={() => { setAutoWalk((value) => !value); setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] px-2 py-1.5 text-[9px] font-bold text-[var(--ink-secondary)]">{autoWalk ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}{autoWalk ? 'Stop' : 'Auto'}</button></div>
           <div className="h-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]"><div className="h-full rounded-full bg-[var(--accent)] transition-all duration-300" style={{ width: `${((stepIndex + 1) / BISECTION_STEPS.length) * 100}%` }} /></div>
           <section className="min-w-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2 sm:rounded-xl sm:p-3">
@@ -320,9 +320,13 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
             {step.kind === 'calculator' && <div className="mt-2 flex flex-wrap gap-1"><button type="button" onClick={() => { setAutoWalk(false); playKeys(); }} className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-1.5 text-[9px] font-bold text-white"><Play className="h-3 w-3" /> Replay</button><button type="button" onClick={() => { setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-1 rounded-md border border-[var(--border-main)] px-2 py-1.5 text-[9px] font-semibold text-[var(--ink-secondary)]"><RotateCcw className="h-3 w-3" /> Reset</button></div>}
             {step.kind !== 'calculator' && <p className="mt-1.5 text-[9px] text-[var(--ink-muted)]">Use the result to update the iteration table.</p>}
           </section>
+          <div className="mt-auto flex min-h-[44px] items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+            <button type="button" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-[var(--border-main)] px-2 py-2 text-[10px] font-semibold text-[var(--ink-secondary)] disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /> Previous</button>
+            <button type="button" onClick={() => goToStep(stepIndex + 1)} disabled={stepIndex === BISECTION_STEPS.length - 1} className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-[var(--accent)] px-2 py-2 text-[10px] font-bold text-white disabled:opacity-40">Next step <ChevronRight className="h-3.5 w-3.5" /></button>
+          </div>
         </div>
         <div className="col-span-2 min-w-0 xl:col-span-1 xl:col-start-2"><BisectionTable stepIndex={stepIndex} keyIndex={keyIndex} /></div>
-        <div className="col-span-2 flex min-h-[44px] items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-2 xl:col-span-1 xl:col-start-2"><button type="button" onClick={() => goToStep(stepIndex - 1)} disabled={stepIndex === 0} className="inline-flex min-w-[104px] items-center justify-center gap-1 rounded-lg border border-[var(--border-main)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)] disabled:opacity-40"><ChevronLeft className="h-4 w-4" /> Previous</button><button type="button" onClick={() => goToStep(stepIndex + 1)} disabled={stepIndex === BISECTION_STEPS.length - 1} className="inline-flex min-w-[104px] items-center justify-center gap-1 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">Next step <ChevronRight className="h-4 w-4" /></button></div>
+
       </div>
 
     </section>
