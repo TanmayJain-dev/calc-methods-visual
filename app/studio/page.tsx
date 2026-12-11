@@ -617,6 +617,12 @@ function StudioWorkspace() {
                 </div>
               </section>
 
+              {/* Exam-ready answers stay near the top for revision sessions. */}
+              <ExamSolverTable
+                recallCard={activeTopic.recallCard}
+                examSteps={activeGuide?.examSteps || []}
+              />
+
               <LearningSection
                 title="Interactive visual lab"
                 description="Explore the method with a graph or simulator. Open this when you want to see the mathematics in action."
@@ -694,12 +700,6 @@ function StudioWorkspace() {
                 )}
               </div>
               </LearningSection>
-
-              {/* 4. Step-by-Step Exam Solving Recipe & Quick Recall Card */}
-              <ExamSolverTable
-                recallCard={activeTopic.recallCard}
-                examSteps={activeGuide?.examSteps || []}
-              />
 
               {/* 5. Mathematical Derivation Drawer */}
               <DerivationDrawer
