@@ -7,9 +7,10 @@ import { RichMathText } from './RichMathText';
 
 interface PYQCarouselProps {
   pyqs: WorkedProblem[];
+  embedded?: boolean;
 }
 
-export function PYQCarousel({ pyqs }: PYQCarouselProps) {
+export function PYQCarousel({ pyqs, embedded = false }: PYQCarouselProps) {
   const [currentIdx, setCurrentIdx] = useState(0);
 
   useEffect(() => {
@@ -24,7 +25,13 @@ export function PYQCarousel({ pyqs }: PYQCarouselProps) {
   const item = pyqs[safeIdx];
 
   return (
-    <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-4 sm:space-y-5">
+    <section
+      className={
+        embedded
+          ? 'space-y-4 sm:space-y-5'
+          : 'rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-4 sm:space-y-5'
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <Award className="w-4 h-4 text-[var(--accent)] shrink-0" />

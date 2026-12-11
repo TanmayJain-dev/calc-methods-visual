@@ -736,7 +736,7 @@ function StudioWorkspace() {
                 title="Practice with university questions"
                 description="Work through previous exam-style questions after you understand the method."
               >
-                <PYQCarousel pyqs={combinedPyqs} />
+                <PYQCarousel pyqs={combinedPyqs} embedded />
               </LearningSection>
 
               {/* 7. Optional video support */}

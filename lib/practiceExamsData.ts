@@ -789,14 +789,14 @@ export const PRACTICE_EXAM_SETS: ExamPaperSet[] = [
           rows: [['Y', '7.0', '13.0', '21.0', '32.0', '48.0', '70.0']],
         },
         answerHint: '4 decimal places',
-        expectedNumeric: 40.8604,
+        expectedNumeric: 40.8903,
         tolerance: 0.01,
         modelFormula: '$u = 3.60, \\quad Y(4.60) = y_0 + u\\Delta y_0 + \\frac{u(u-1)}{2!}\\Delta^2 y_0 + \\dots$',
         solutionSteps: [
-          'Forward diffs at $x_0 = 1$: $\\Delta y_0=6, \\Delta^2 y_0=2, \\Delta^3 y_0=1, \\Delta^4 y_0=1, \\Delta^5 y_0=-1$.',
-          'Sum terms at $u=3.6$: $7 + 21.60 + 9.36 + 2.496 + 0.3744 + 0.0300 = 40.8604$.',
+          'Forward diffs at $x_0 = 1$: $\\Delta y_0=6, \\Delta^2 y_0=2, \\Delta^3 y_0=1, \\Delta^4 y_0=1, \\Delta^5 y_0=-2$.',
+          'Sum terms at $u=3.6$: $7 + 21.60 + 9.36 + 2.496 + 0.3744 + 0.0599 = 40.8903$.',
         ],
-        finalAnswer: '$Y(4.60) = 40.8604$',
+        finalAnswer: '$Y(4.60) = 40.8903$',
       },
       {
         id: 'et2-4',

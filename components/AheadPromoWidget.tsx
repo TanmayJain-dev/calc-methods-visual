@@ -37,13 +37,19 @@ export function AheadPromoWidget() {
   } | null>(null);
   const bubbleRef = useRef<HTMLDivElement | null>(null);
 
-  const clampPos = (x: number, y: number): Pos => {
+  const clampPos = (x: number, y: number, snapEdge = false): Pos => {
     const bw = bubbleRef.current?.offsetWidth || 56;
     const bh = bubbleRef.current?.offsetHeight || 56;
+    const bottomReserve = window.innerWidth < 1024 ? 66 : 10;
     const maxX = Math.max(8, window.innerWidth - bw - 8);
-    const maxY = Math.max(8, window.innerHeight - bh - 8);
+    const maxY = Math.max(8, window.innerHeight - bh - bottomReserve);
+    let nx = Math.min(Math.max(8, x), maxX);
+    if (snapEdge) {
+      if (nx <= 22) nx = 10;
+      else if (maxX - nx <= 22) nx = maxX;
+    }
     return {
-      x: Math.min(Math.max(8, x), maxX),
+      x: nx,
       y: Math.min(Math.max(8, y), maxY),
     };
   };
@@ -111,14 +117,15 @@ export function AheadPromoWidget() {
     if (d.moved) {
       setIsDragging(false);
       setPos((curr) => {
-        if (curr) {
+        const snapped = curr ? clampPos(curr.x, curr.y, true) : curr;
+        if (snapped) {
           try {
-            window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(curr));
+            window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapped));
           } catch {
             // Ignore storage errors
           }
         }
-        return curr;
+        return snapped;
       });
       return;
     }

@@ -479,7 +479,7 @@ function getWorkflow(topicId: string, model: CalcModelId): TopicCalcWorkflow | n
           { group: '2. Build Loop', title: 'Minus fraction □/□', key: 'fraction', detail: 'Press − then □/□ template.', exprHtml: 'Ans−[▯/□]' },
           { group: '2. Build Loop', title: 'Enter numerator & ▼ denominator', key: 'replayDown', detail: 'Enter Ans³−4Ans−9 (remember ▶ out of power!), press ▼ for 3Ans²−4.', exprHtml: 'Ans−[(Ans³−4Ans−9)/(3Ans²−4)]' },
           { group: '3. Iterate', title: 'Press EXE → x₁', key: 'equals', detail: 'First press outputs x₁ as fraction or decimal.', exprHtml: 'Ans−f(Ans)/f′(Ans)', result: '473/173' },
-          { group: '3. Iterate', title: 'Use FORMAT → Decimal', key: 'format', detail: 'Press FORMAT, choose Decimal → 2.72881. Then keep tapping EXE for x₂ = 2.7068, x₃ = 2.70653!', exprHtml: 'Ans−f(Ans)/f′(Ans)', result: '2.72881' },
+          { group: '3. Iterate', title: 'Use FORMAT → Decimal', key: 'format', detail: 'Press FORMAT, choose Decimal → 2.72881. Then keep tapping EXE for x₂ = 2.70675, x₃ = 2.70653!', exprHtml: 'Ans−f(Ans)/f′(Ans)', result: '2.72881' },
         ],
       };
     }
@@ -497,7 +497,7 @@ function getWorkflow(topicId: string, model: CalcModelId): TopicCalcWorkflow | n
           { group: '2. Build Loop', title: 'Enter Ans^3−4Ans−9)', key: 'power', detail: 'Type Ans ^ 3 − 4 Ans − 9 ) — no ▶ arrow needed.', exprHtml: 'Ans-(Ans^3-4Ans-9)_' },
           { group: '2. Build Loop', title: 'Divide by (3Ans²−4)', key: 'div', detail: 'Press ÷ ( 3 Ans x² − 4 ).', exprHtml: 'Ans-(Ans^3-4Ans-9)÷(3Ans²-4)' },
           { group: '3. Iterate', title: 'Press = for x₁', key: 'equals', detail: 'Prints x₁ = 2.72881 directly.', exprHtml: 'Ans-(Ans^3-4Ans-9)÷(...)', result: '2.72881' },
-          { group: '3. Iterate', title: 'Press = again for x₂ & x₃', key: 'equals', detail: 'Second tap → 2.70680; third tap → 2.70653 (converged!).', exprHtml: 'Ans-(Ans^3-4Ans-9)÷(...)', result: '2.70653' },
+          { group: '3. Iterate', title: 'Press = again for x₂ & x₃', key: 'equals', detail: 'Second tap → 2.70675; third tap → 2.70653 (converged!).', exprHtml: 'Ans-(Ans^3-4Ans-9)÷(...)', result: '2.70653' },
         ],
       };
     }
@@ -514,7 +514,7 @@ function getWorkflow(topicId: string, model: CalcModelId): TopicCalcWorkflow | n
         { group: '2. Build Loop', title: 'Numerator Ans³−4Ans−9', key: 'power', detail: 'Type Ans x^□ 3 ▶ − 4 Ans − 9 (remember ▶ after 3!).', exprHtml: 'Ans−[(Ans<sup>3</sup>−4Ans−9)/□]' },
         { group: '2. Build Loop', title: 'Move to denominator ▼', key: 'replayDown', detail: 'Press ▼ down arrow and type 3 Ans x² − 4.', exprHtml: 'Ans−[(Ans<sup>3</sup>−4Ans−9)/(3Ans<sup>2</sup>−4)]' },
         { group: '3. Iterate', title: 'Tap = → x₁', key: 'equals', detail: 'Press = then S⇔D → 2.72881.', exprHtml: 'Ans−f(Ans)/f′(Ans)', result: '2.72881' },
-        { group: '3. Iterate', title: 'Tap = twice more → x₂, x₃', key: 'equals', detail: 'Ans auto-updates! 2nd tap gives 2.70680; 3rd tap gives 2.70653.', exprHtml: 'Ans−f(Ans)/f′(Ans)', result: '2.70653' },
+        { group: '3. Iterate', title: 'Tap = twice more → x₂, x₃', key: 'equals', detail: 'Ans auto-updates! 2nd tap gives 2.70675; 3rd tap gives 2.70653.', exprHtml: 'Ans−f(Ans)/f′(Ans)', result: '2.70653' },
       ],
     };
   }
@@ -750,9 +750,9 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
   };
 
   return (
-    <div className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
-      {/* Top Header + Interactive Model Switcher */}
-      <div className="border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-3.5 space-y-3">
+    <div className="space-y-4">
+      {/* Compact Model Header + All 5 Casio Model Tabs */}
+      <div className="border-b border-[var(--border-subtle)] pb-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -786,7 +786,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${
                   active
                     ? 'bg-[var(--accent)] text-[var(--accent-ink)] border-[var(--accent)] shadow-xs'
-                    : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border-[var(--border-main)] hover:border-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    : 'bg-[var(--bg-elevated)] text-[var(--ink-secondary)] border-[var(--border-main)] hover:border-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 {m.shortName}
@@ -797,7 +797,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
       </div>
 
       {/* Main Responsive Two-Column Workbench */}
-      <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[264px_minmax(0,1fr)] gap-5 p-4 sm:p-5 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[264px_minmax(0,1fr)] gap-5 items-start">
         {/* Left: Calibrated Physical Calculator Photo + Model-Accurate LCD */}
         <div className="mx-auto w-full max-w-[240px] lg:max-w-[264px] shrink-0 space-y-2">
           <div
