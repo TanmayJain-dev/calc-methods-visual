@@ -101,7 +101,7 @@ export default function LandingPage() {
         style={{ viewTransitionName: 'cm-header' }}
         className="border-b border-[var(--border-main)] bg-[var(--bg-elevated)] shadow-[0_2px_10px_rgba(20,18,15,0.05)]"
       >
-        <div className="max-w-[1360px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 min-h-16 py-2 flex items-center justify-between gap-3">
           <div
             className="flex items-center gap-2.5 min-w-0"
             style={{ viewTransitionName: 'cm-brand' }}
@@ -147,21 +147,21 @@ export default function LandingPage() {
 
       {/* Clean Single-Screen Hero */}
       <main className="flex-1 flex items-start">
-        <div className="max-w-[1360px] w-full mx-auto px-6 lg:px-10 py-10 lg:py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+        <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-7 sm:py-10 lg:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-14 items-center">
             {/* Left: Headline + 4 Feature Bullets + Unmissable CTA */}
-            <div className="lg:col-span-6 space-y-6">
+            <div className="lg:col-span-6 space-y-5 sm:space-y-6">
               <p className="font-mono text-xs text-[var(--accent)] font-semibold uppercase tracking-wider">
                 Computational Methods &middot; IPU Exam Prep
               </p>
 
-              <h1 className="font-display font-normal text-5xl xl:text-[4.2rem] leading-[0.98] tracking-[-0.02em] text-[var(--ink-primary)]">
+              <h1 className="font-display font-normal text-[2.65rem] leading-[1.02] tracking-[-0.02em] sm:text-5xl xl:text-[4.2rem] text-[var(--ink-primary)]">
                 Don&apos;t cram formulas. Watch every method{' '}
                 <em className="italic text-[var(--accent)]">come alive.</em>
               </h1>
 
               {/* 4 Bulleted Features (Zero Numbers) */}
-              <ul className="grid grid-cols-2 gap-x-6 gap-y-4 pt-1">
+              <ul className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-5 gap-y-3 sm:gap-y-4 pt-1">
                 {FEATURES.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -185,7 +185,7 @@ export default function LandingPage() {
                 <Link
                   href="/studio"
                   onClick={(e) => handleEnterApp(e, '/studio')}
-                  className="group w-full sm:w-auto font-grotesk text-lg sm:text-xl font-bold pl-9 pr-5 py-5 rounded-2xl bg-gradient-to-r from-[#C2410C] via-[#D94E14] to-[#EA580C] dark:from-[#F97316] dark:via-[#FB923C] dark:to-[#F97316] text-white dark:text-[#0E0D0B] shadow-[0_16px_38px_rgba(194,65,12,0.34)] hover:shadow-[0_20px_48px_rgba(194,65,12,0.46)] ring-1 ring-white/25 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-between sm:justify-center gap-6 transition-all"
+                  className="group w-full sm:w-auto font-grotesk text-base sm:text-xl font-bold pl-5 sm:pl-9 pr-4 sm:pr-5 py-4 sm:py-5 rounded-2xl bg-gradient-to-r from-[#C2410C] via-[#D94E14] to-[#EA580C] dark:from-[#F97316] dark:via-[#FB923C] dark:to-[#F97316] text-white dark:text-[#0E0D0B] shadow-[0_16px_38px_rgba(194,65,12,0.34)] hover:shadow-[0_20px_48px_rgba(194,65,12,0.46)] ring-1 ring-white/25 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-between sm:justify-center gap-6 transition-all"
                 >
                   <span>Try It Hands-On</span>
                   <span className="w-10 h-10 rounded-xl bg-black/15 flex items-center justify-center group-hover:translate-x-1 transition-transform shrink-0">
@@ -235,8 +235,8 @@ export default function LandingPage() {
                 style={{ viewTransitionName: 'cm-plot-stage' }}
                 className="rounded-2xl border border-[var(--border-main)] bg-[var(--plot-bg)] shadow-[0_24px_56px_rgba(20,18,15,0.16)] overflow-hidden"
               >
-                <div className="px-4 py-2.5 border-b border-[var(--plot-border)] bg-[var(--plot-header)] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-mono text-xs" role="tablist" aria-label="Live curve demonstrations">
+                <div className="px-3 sm:px-4 py-2.5 border-b border-[var(--plot-border)] bg-[var(--plot-header)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1 font-mono text-[10px] sm:text-xs" role="tablist" aria-label="Live curve demonstrations">
                     {(
                       [
                         { id: 'newton', label: 'Newton Tangent' },
@@ -252,7 +252,7 @@ export default function LandingPage() {
                           role="tab"
                           aria-selected={active}
                           onClick={() => setHeroMode(item.id)}
-                          className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                          className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
                             active
                               ? 'bg-[#FB923C]/15 text-[#FB923C] border border-[#FB923C]/40 font-semibold'
                               : 'text-slate-400 hover:text-slate-200 border border-transparent'
@@ -274,13 +274,13 @@ export default function LandingPage() {
                   </Link>
                 </div>
 
-                <div className="relative h-[340px] w-full">
+                <div className="relative h-[250px] sm:h-[300px] lg:h-[340px] w-full">
                   <ConvergenceCanvas mode={heroMode} onTelemetryChange={setTelemetry} />
                 </div>
 
-                <div className="px-4 py-2.5 border-t border-[var(--plot-border)] bg-[var(--plot-header)] flex items-center justify-between gap-3 font-mono text-xs tabular-nums">
+                <div className="px-3 sm:px-4 py-3 border-t border-[var(--plot-border)] bg-[var(--plot-header)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 font-mono text-[10px] sm:text-xs tabular-nums">
                   <span className="text-[#38BDF8] font-medium">{telemetry.equation}</span>
-                  <div className="flex items-center gap-4 text-slate-300">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-300">
                     <span>
                       <span className="text-slate-500 mr-1.5">{telemetry.metricLabel}:</span>
                       <span className="text-[#34D399] font-semibold">{telemetry.metricValue}</span>
