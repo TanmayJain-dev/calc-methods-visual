@@ -17,11 +17,11 @@ interface ExamSolverTableProps {
  */
 export function ExamSolverTable({ recallCard, examSteps }: ExamSolverTableProps) {
   return (
-    <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-5">
+    <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-5 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
         <div className="flex items-center gap-2">
           <BookmarkCheck className="w-4 h-4 text-[var(--converged)] shrink-0" />
-          <h4 className="font-grotesk text-base sm:text-lg font-bold tracking-tight text-[var(--ink-primary)]">
+          <h4 className="font-grotesk text-base sm:text-lg font-bold tracking-tight leading-snug text-[var(--ink-primary)]">
             What to Write in the Exam &amp; Quick Recall
           </h4>
         </div>
@@ -32,12 +32,12 @@ export function ExamSolverTable({ recallCard, examSteps }: ExamSolverTableProps)
 
       {/* Step-by-Step Hand-Solving Recipe */}
       {examSteps.length > 0 && (
-        <div className="p-4 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] space-y-3">
+        <div className="p-4 sm:p-5 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] space-y-3.5">
           <div className="flex items-center gap-2 text-xs font-mono font-semibold text-[var(--accent)]">
             <ClipboardList className="w-4 h-4 shrink-0" />
             <span>Step-by-Step Exam Solving Checklist</span>
           </div>
-          <ol className="space-y-2.5 text-sm text-[var(--ink-secondary)] leading-relaxed">
+          <ol className="space-y-3 text-[15px] text-[var(--ink-secondary)] leading-relaxed">
             {examSteps.map((step, idx) => (
               <li key={idx} className="flex items-start gap-2.5">
                 <span className="font-mono text-xs font-bold text-[var(--accent)] tabular-nums mt-0.5 shrink-0">
@@ -56,7 +56,7 @@ export function ExamSolverTable({ recallCard, examSteps }: ExamSolverTableProps)
         <MathView math={recallCard.formulaTex} block />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-sm">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-[15px]">
         <div className="p-4 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-main)] space-y-1.5">
           <div className="font-mono text-xs text-[var(--ink-muted)]">Visual Mental Picture</div>
           <p className="text-[var(--ink-primary)] leading-relaxed">
