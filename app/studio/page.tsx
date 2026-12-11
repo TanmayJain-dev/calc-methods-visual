@@ -51,20 +51,22 @@ function LearningSection({
   title,
   description,
   children,
+  defaultOpen = true,
 }: {
   title: string;
   description: string;
   children: React.ReactNode;
+  defaultOpen?: boolean;
 }) {
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
 
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 767px)');
-    setIsOpen(!mobile.matches);
-    const update = (event: MediaQueryListEvent) => setIsOpen(!event.matches);
+    setIsOpen(defaultOpen && !mobile.matches);
+    const update = (event: MediaQueryListEvent) => setIsOpen(defaultOpen && !event.matches);
     mobile.addEventListener('change', update);
     return () => mobile.removeEventListener('change', update);
-  }, []);
+  }, [defaultOpen]);
 
   return (
     <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
@@ -624,7 +626,13 @@ function StudioWorkspace() {
                 examSteps={activeGuide?.examSteps || []}
               />
 
-              <CalculatorGuide topicId={activeTopic.id} />
+              <LearningSection
+                title="Solve with your calculator"
+                description="Optional key-by-key calculator walkthrough for the Bisection Method."
+                defaultOpen={false}
+              >
+                <CalculatorGuide topicId={activeTopic.id} />
+              </LearningSection>
 
               <LearningSection
                 title="Interactive visual lab"
