@@ -89,6 +89,9 @@ const expressionKeys = (value: number): KeyId[] => [
   'ac', ...numKeys(String(value)), 'power', 'n3', 'minus', 'n4', 'mul',
   ...numKeys(String(value)), 'minus', 'n9', 'equals',
 ];
+const midpointKeys = (left: number, right: number): KeyId[] => [
+  'ac', 'lparen', ...numKeys(String(left)), 'plus', ...numKeys(String(right)), 'rparen', 'div', 'n2', 'equals',
+];
 
 const BISECTION_STEPS: Step[] = [
   { kind: 'explain', title: 'Understand the problem', body: 'Find a real root of f(x) = x³ − 4x − 9 using the Bisection Method. We are given the starting interval [2, 3]. First, verify that the interval brackets a root.', math: 'f(2) = −9,  f(3) = 6' },
@@ -97,30 +100,35 @@ const BISECTION_STEPS: Step[] = [
   { kind: 'decision', title: 'The interval is valid', body: 'Because f(2) × f(3) is negative, the function changes sign across [2, 3]. The Bisection Method can start. Keep the endpoints in your exam table.', math: 'f(2) · f(3) = (−9)(6) < 0', interval: 'Current interval: [2, 3]' },
 
   { kind: 'explain', title: 'Iteration 1 · calculate the midpoint', body: 'Take the average of the two endpoints. This midpoint becomes the first approximation, c₁.', math: 'c₁ = (2 + 3) / 2' },
-  { kind: 'calculator', title: 'Calculate c₁ on the calculator', body: 'Press the highlighted keys in order. The calculator should return 2.5.', keys: ['ac','lparen','n2','plus','n3','rparen','div','n2','equals'], expression: '(2 + 3) ÷ 2', result: '2.5', resultLabel: 'c₁' },
+  { kind: 'calculator', title: 'Calculate c₁ on the calculator', body: 'Press the highlighted keys in order. The calculator should return 2.5.', keys: midpointKeys(2, 3), expression: '(2 + 3) ÷ 2', result: '2.5', resultLabel: 'c₁' },
   { kind: 'calculator', title: 'Evaluate f(c₁) = f(2.5)', body: 'Clear the previous result, enter the cubic function with x = 2.5, then press equals.', keys: expressionKeys(2.5), expression: '2.5³ − 4 × 2.5 − 9', result: '−3.375', resultLabel: 'f(c₁)' },
   { kind: 'decision', title: 'Update the interval · iteration 1', body: 'The midpoint gives a negative value. Since f(3) is positive, the sign change is now between 2.5 and 3. Discard [2, 2.5].', math: 'f(2.5) < 0,  f(3) > 0', interval: 'New interval: [2.5, 3]' },
 
   { kind: 'explain', title: 'Iteration 2 · narrow the interval', body: 'Use the new endpoints. The midpoint of 2.5 and 3 is the next approximation.', math: 'c₂ = (2.5 + 3) / 2' },
-  { kind: 'calculator', title: 'Calculate c₂', body: 'Enter the average of the updated endpoints.', keys: ['ac','lparen','n2','dot','n5','plus','n3','rparen','div','n2','equals'], expression: '(2.5 + 3) ÷ 2', result: '2.75', resultLabel: 'c₂' },
+  { kind: 'calculator', title: 'Calculate c₂', body: 'Enter the average of the updated endpoints.', keys: midpointKeys(2.5, 3), expression: '(2.5 + 3) ÷ 2', result: '2.75', resultLabel: 'c₂' },
   { kind: 'calculator', title: 'Evaluate f(c₂) = f(2.75)', body: 'Use the same function-entry pattern with x = 2.75.', keys: expressionKeys(2.75), expression: '2.75³ − 4 × 2.75 − 9', result: '0.796875', resultLabel: 'f(c₂)' },
   { kind: 'decision', title: 'Update the interval · iteration 2', body: 'This value is positive, while f(2.5) is negative. Keep the left endpoint and replace the right endpoint with 2.75.', math: 'f(2.5) < 0,  f(2.75) > 0', interval: 'New interval: [2.5, 2.75]' },
 
   { kind: 'explain', title: 'Iteration 3 · calculate the next midpoint', body: 'The interval is smaller now. Repeat the midpoint formula with the latest endpoints.', math: 'c₃ = (2.5 + 2.75) / 2' },
-  { kind: 'calculator', title: 'Calculate c₃', body: 'Enter the updated endpoints and divide their sum by 2.', keys: ['ac','lparen','n2','dot','n5','plus','n2','dot','n7','n5','rparen','div','n2','equals'], expression: '(2.5 + 2.75) ÷ 2', result: '2.625', resultLabel: 'c₃' },
+  { kind: 'calculator', title: 'Calculate c₃', body: 'Enter the updated endpoints and divide their sum by 2.', keys: midpointKeys(2.5, 2.75), expression: '(2.5 + 2.75) ÷ 2', result: '2.625', resultLabel: 'c₃' },
   { kind: 'calculator', title: 'Evaluate f(c₃) = f(2.625)', body: 'Substitute 2.625 into the original function.', keys: expressionKeys(2.625), expression: '2.625³ − 4 × 2.625 − 9', result: '−1.412109375', resultLabel: 'f(c₃)' },
   { kind: 'decision', title: 'Update the interval · iteration 3', body: 'The function value is negative. The positive endpoint remains 2.75, so the new bracket is [2.625, 2.75].', math: 'f(2.625) < 0,  f(2.75) > 0', interval: 'New interval: [2.625, 2.75]' },
 
   { kind: 'explain', title: 'Iteration 4 · calculate the midpoint', body: 'Repeat the same process. Only the interval endpoints change; the method itself stays the same.', math: 'c₄ = (2.625 + 2.75) / 2' },
-  { kind: 'calculator', title: 'Calculate c₄', body: 'Enter the new endpoints to obtain the fourth approximation.', keys: ['ac','lparen','n2','dot','n6','n2','5','plus','n2','dot','n7','n5','rparen','div','n2','equals'].filter((k) => k !== ('5' as KeyId)) as KeyId[], expression: '(2.625 + 2.75) ÷ 2', result: '2.6875', resultLabel: 'c₄' },
+  { kind: 'calculator', title: 'Calculate c₄', body: 'Enter the new endpoints to obtain the fourth approximation.', keys: midpointKeys(2.625, 2.75), expression: '(2.625 + 2.75) ÷ 2', result: '2.6875', resultLabel: 'c₄' },
   { kind: 'calculator', title: 'Evaluate f(c₄) = f(2.6875)', body: 'Evaluate the same cubic expression at the new midpoint.', keys: expressionKeys(2.6875), expression: '2.6875³ − 4 × 2.6875 − 9', result: '−0.339111328125', resultLabel: 'f(c₄)' },
   { kind: 'decision', title: 'Update the interval · iteration 4', body: 'The value is still negative, so the root remains between 2.6875 and 2.75.', math: 'f(2.6875) < 0,  f(2.75) > 0', interval: 'New interval: [2.6875, 2.75]' },
 
   { kind: 'explain', title: 'Iteration 5 · final midpoint for this example', body: 'One more bisection halves the interval again. This gives the fifth midpoint approximation.', math: 'c₅ = (2.6875 + 2.75) / 2' },
-  { kind: 'calculator', title: 'Calculate c₅', body: 'Enter the final midpoint calculation.', keys: ['ac','lparen','n2','dot','n6','n8','n7','5','plus','n2','dot','n7','5','rparen','div','n2','equals'].filter((k) => !['5'].includes(k as string)) as KeyId[], expression: '(2.6875 + 2.75) ÷ 2', result: '2.71875', resultLabel: 'c₅' },
+  { kind: 'calculator', title: 'Calculate c₅', body: 'Enter the final midpoint calculation.', keys: midpointKeys(2.6875, 2.75), expression: '(2.6875 + 2.75) ÷ 2', result: '2.71875', resultLabel: 'c₅' },
   { kind: 'calculator', title: 'Evaluate f(c₅) = f(2.71875)', body: 'Evaluate the function at the fifth midpoint. Its positive sign tells us which half-interval to retain.', keys: expressionKeys(2.71875), expression: '2.71875³ − 4 × 2.71875 − 9', result: '0.220916748046875', resultLabel: 'f(c₅)' },
   { kind: 'finish', title: 'Bisection solution · exam-ready conclusion', body: 'Since f(c₅) is positive and f(2.6875) is negative, the root is bracketed by [2.6875, 2.71875]. The fifth midpoint is 2.71875. If a more accurate answer is required, continue bisecting this smaller interval.', math: 'Root ∈ [2.6875, 2.71875]  ·  c₅ = 2.71875', interval: 'After 5 iterations: [2.6875, 2.71875]' },
 ];
+
+const KEY_INPUT: Partial<Record<KeyId, string>> = {
+  lparen: '(', rparen: ')', comma: 'E', div: '÷', mul: '×', minus: '−', plus: '+',
+  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', power: '^',
+};
 
 const KEY_LABELS: Record<KeyId, string> = {
   shift: 'SHIFT', alpha: 'ALPHA', mode: 'MODE', on: 'ON', replay: 'REPLAY', del: 'DEL', ac: 'AC',
@@ -190,7 +198,11 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
   const isCalculatorStep = step.kind === 'calculator';
   const activeKey = isCalculatorStep && keyIndex >= 0 ? step.keys[Math.min(keyIndex, step.keys.length - 1)] : null;
   const screen = isCalculatorStep
-    ? keyIndex >= step.keys.length - 1 ? step.result : keyIndex >= 0 ? step.expression : 'Ready'
+    ? keyIndex >= step.keys.length - 1
+      ? step.result
+      : keyIndex >= 0
+        ? step.keys.slice(0, keyIndex + 1).reduce((value, key) => key === 'ac' ? '' : value + (KEY_INPUT[key] ?? ''), '') || '0'
+        : 'Ready'
     : 'Ready';
 
   useEffect(() => {
