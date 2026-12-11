@@ -347,7 +347,10 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
         <div className="min-w-0 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">{selectedModel.family} · {selectedModel.ready ? 'layout reference' : 'profile pending'}</span>
-            <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">Step {stepIndex + 1} / {BISECTION_STEPS.length}</span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs tabular-nums text-[var(--ink-muted)]">Step {stepIndex + 1} / {BISECTION_STEPS.length}</span>
+              <button type="button" onClick={() => { setAutoWalk((value) => !value); setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-main)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[10px] font-bold text-[var(--ink-secondary)]">{autoWalk ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}{autoWalk ? 'Stop' : 'Auto play'}</button>
+            </div>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]"><div className="h-full rounded-full bg-[var(--accent)] transition-all duration-300" style={{ width: `${((stepIndex + 1) / BISECTION_STEPS.length) * 100}%` }} /></div>
 
@@ -368,7 +371,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
               <div className="mt-3 flex flex-wrap gap-1.5">{step.keys.map((key, index) => <span key={index} className={`rounded-md border px-2 py-1 font-mono text-xs font-bold ${index === keyIndex ? 'border-amber-500 bg-amber-300 text-black shadow-sm' : index < keyIndex ? 'border-[var(--converged-border)] bg-[var(--converged-soft)] text-[var(--converged)]' : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'}`}>{KEY_LABELS[key]}</span>)}</div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => { setAutoWalk(false); playKeys(); }} className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white"><Play className="h-3.5 w-3.5" /> Replay keys</button>
-                <button type="button" onClick={() => { setAutoWalk((value) => !value); setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-main)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)]">{autoWalk ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{autoWalk ? 'Stop walkthrough' : 'Auto walkthrough'}</button>
+                
                 <button type="button" onClick={() => { setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-main)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)]"><RotateCcw className="h-3.5 w-3.5" /> Reset keys</button>
               </div>
               <div className="mt-2 text-[10px] text-[var(--ink-muted)]">Auto walkthrough pauses on reasoning checkpoints and advances the table as each calculation finishes.</div>
