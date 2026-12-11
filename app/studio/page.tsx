@@ -248,7 +248,7 @@ function StudioWorkspace() {
                 <span className="font-grotesk text-base sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] whitespace-nowrap leading-none">
                   CalcMethods
                 </span>
-                <span className="text-[10px] sm:text-[11px] font-medium text-[var(--ink-muted)] truncate max-w-[140px] lg:max-w-none leading-tight mt-0.5">
+                <span className="text-[10px] sm:text-[11px] font-medium text-[var(--ink-muted)] truncate max-w-[165px] sm:max-w-none leading-tight mt-0.5">
                   Computational Methods (ES-201)
                 </span>
               </div>
@@ -256,7 +256,7 @@ function StudioWorkspace() {
           </div>
 
           {/* Center Tabs */}
-          <nav className="hidden md:flex items-center gap-0.5 lg:gap-1 bg-[var(--bg-subtle)] p-1 rounded-lg border border-[var(--border-subtle)] shrink-0">
+          <nav className="hidden lg:flex items-center gap-1 bg-[var(--bg-subtle)] p-1 rounded-lg border border-[var(--border-subtle)] shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('methods')}
@@ -359,8 +359,8 @@ function StudioWorkspace() {
           </div>
         </div>
 
-        {/* Mobile Compact Tab Switcher */}
-        <div className="md:hidden grid grid-cols-4 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[11px] font-semibold">
+        {/* Compact Tab Switcher below header up to 1024px */}
+        <div className="lg:hidden grid grid-cols-4 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[11px] sm:text-xs font-semibold">
           <button
             type="button"
             onClick={() => setActiveTab('methods')}
