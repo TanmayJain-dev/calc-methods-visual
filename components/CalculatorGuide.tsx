@@ -805,8 +805,10 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
             style={{ aspectRatio: model.aspect }}
           >
             <img
+              key={model.id}
               src={model.image}
               alt={model.fullName}
+              loading="eager"
               className="absolute inset-0 h-full w-full object-fill pointer-events-none"
               draggable={false}
             />
