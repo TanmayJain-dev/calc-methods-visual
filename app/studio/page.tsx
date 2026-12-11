@@ -42,7 +42,49 @@ import {
   X,
 } from 'lucide-react';
 
+
 type StudioTab = 'methods' | 'pyqs' | 'notes' | 'mock';
+
+/** Keeps the full desktop learning workspace while making secondary sections opt-in on phones. */
+function LearningSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  const [isOpen, setIsOpen] = useState(true);
+
+  useEffect(() => {
+    const mobile = window.matchMedia('(max-width: 767px)');
+    setIsOpen(!mobile.matches);
+    const update = (event: MediaQueryListEvent) => setIsOpen(!event.matches);
+    mobile.addEventListener('change', update);
+    return () => mobile.removeEventListener('change', update);
+  }, []);
+
+  return (
+    <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setIsOpen((open) => !open)}
+        aria-expanded={isOpen}
+        className="w-full flex items-center justify-between gap-4 px-4 sm:px-5 py-4 text-left hover:bg-[var(--bg-subtle)] transition-colors"
+      >
+        <span className="min-w-0">
+          <span className="block font-grotesk text-base sm:text-lg font-bold text-[var(--ink-primary)]">{title}</span>
+          <span className="block mt-1 text-sm leading-relaxed text-[var(--ink-muted)]">{description}</span>
+        </span>
+        <span className="shrink-0 text-xs font-semibold text-[var(--accent)]">
+          {isOpen ? 'Hide' : 'Open'}
+        </span>
+      </button>
+      {isOpen && <div className="border-t border-[var(--border-subtle)] p-4 sm:p-5">{children}</div>}
+    </section>
+  );
+}
 
 function StudioWorkspace() {
   const router = useRouter();
@@ -575,7 +617,10 @@ function StudioWorkspace() {
                 </div>
               </section>
 
-              {/* 2. Interactive Visual Lab */}
+              <LearningSection
+                title="Interactive visual lab"
+                description="Explore the method with a graph or simulator. Open this when you want to see the mathematics in action."
+              >
               {activeTopic.visualizerType === 'linear-algebra' ? (
                 <LinearAlgebraLab initialMode={getLinearAlgebraMode(activeTopic.id)} />
               ) : activeTopic.visualizerType === 'ode-lab' ||
@@ -592,9 +637,13 @@ function StudioWorkspace() {
                   onSelectTopic={handleSelectTopic}
                 />
               )}
+              </LearningSection>
 
-              {/* 3. Broken-Down Theory & Concepts (Bullet Format — Zero Paragraphs!) */}
-              <section className="rounded-xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
+              <LearningSection
+                title="Understand the concept"
+                description="Plain-language theory and key points. Use this after reviewing the definition and formula."
+              >
+              <div className="space-y-4">
                 <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
                   <Layers className="w-4 h-4 text-[var(--accent)]" />
                   <h3 className="font-grotesk text-lg font-bold tracking-tight text-[var(--ink-primary)]">
@@ -643,7 +692,8 @@ function StudioWorkspace() {
                     ))}
                   </div>
                 )}
-              </section>
+              </div>
+              </LearningSection>
 
               {/* 4. Step-by-Step Exam Solving Recipe & Quick Recall Card */}
               <ExamSolverTable
@@ -658,13 +708,23 @@ function StudioWorkspace() {
               />
 
               {/* 6. Real University PYQs */}
-              <PYQCarousel pyqs={combinedPyqs} />
+              <LearningSection
+                title="Practice with university questions"
+                description="Work through previous exam-style questions after you understand the method."
+              >
+                <PYQCarousel pyqs={combinedPyqs} />
+              </LearningSection>
 
-              {/* 7. Video Tutorials */}
-              <VideoLectureCard
-                videos={activeGuide?.videos || []}
-                topicTitle={activeTopic.title}
-              />
+              {/* 7. Optional video support */}
+              <LearningSection
+                title="Video tutorials"
+                description="Optional external explanations for another way of understanding this topic."
+              >
+                <VideoLectureCard
+                  videos={activeGuide?.videos || []}
+                  topicTitle={activeTopic.title}
+                />
+              </LearningSection>
 
               {/* 8. Single Minimal Bottom Advance Button */}
               <div className="pt-2 flex justify-end">
