@@ -240,7 +240,7 @@ function StudioWorkspace() {
                 startRouteMorph(router, '/');
               }}
               style={{ viewTransitionName: 'cm-brand' }}
-              className="flex items-center gap-2 shrink-0 hover:opacity-90 transition-opacity"
+              className="flex items-center gap-2 min-w-0 lg:shrink-0 hover:opacity-90 transition-opacity"
               title="Back to CalcMethods Home"
             >
               <CalcMethodsLogo size="md" />
@@ -248,7 +248,7 @@ function StudioWorkspace() {
                 <span className="font-grotesk text-base sm:text-xl font-bold tracking-tight text-[var(--ink-primary)] whitespace-nowrap leading-none">
                   CalcMethods
                 </span>
-                <span className="text-[10px] sm:text-[11px] font-medium text-[var(--ink-muted)] truncate max-w-[165px] sm:max-w-none leading-tight mt-0.5">
+                <span className="text-[10px] sm:text-[11px] font-medium text-[var(--ink-muted)] truncate max-w-[125px] min-[420px]:max-w-[180px] sm:max-w-none leading-tight mt-0.5">
                   Computational Methods (ES-201)
                 </span>
               </div>

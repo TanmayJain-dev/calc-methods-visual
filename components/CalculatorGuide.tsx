@@ -566,38 +566,6 @@ function getWorkflow(topicId: string, model: CalcModelId): TopicCalcWorkflow | n
     };
   }
 
-  // Integration Topics: newton-cotes, romberg, gaussian-quadrature
-  if (isCW) {
-    return {
-      subtitle: 'Generate the y₀..yₙ table in HOME → Table, and verify your final integral via CATALOG → Integration!',
-      equationLabel: '∫₀¹ 1 / (1 + x²) dx  (n = 4, h = 0.25)',
-      examTrick: 'On 991CW, ∫□ moved inside CATALOG (book icon) → Func Analysis → Integration!',
-      modelNote: 'HOME → Table makes copying Simpson tables instant; CATALOG → Func Analysis gives the exact ∫ reference.',
-      steps: [
-        { group: '1. Build Table', title: 'HOME → Table', key: 'home', detail: 'Select Table under HOME, then TOOLS → Define f(x) = 1/(1+x²).', exprHtml: 'f(x)= 1/(1+x²)' },
-        { group: '1. Build Table', title: 'Set Start=0, End=1, Step=0.25', key: 'tools', detail: 'Under TOOLS → Table Range, enter Step 0.25 then Execute.', exprHtml: '0→1 step 0.25', result: 'TABLE READY' },
-        { group: '2. Verify ∫', title: 'Return HOME → Calculate', key: 'home', detail: 'Switch back to Calculate.', exprHtml: '▯' },
-        { group: '2. Verify ∫', title: 'Open CATALOG (📖)', key: 'catalog', detail: 'Navigate to Func Analysis → Integration ∫.', exprHtml: 'Func Analysis → ∫' },
-        { group: '2. Verify ∫', title: 'Evaluate exact integral', key: 'equals', detail: 'Enter integrand 1/(1+x²) and limits 0, 1 → EXE + FORMAT.', exprHtml: '∫₀¹ (1/(1+x²))dx', result: '0.785398' },
-      ],
-    };
-  }
-
-  if (isMS) {
-    return {
-      subtitle: 'MS has no TABLE mode: use CALC for each yᵢ, then verify using comma syntax ∫(expr, a, b)!',
-      equationLabel: '∫₀¹ 1 / (1 + x²) dx  (n = 4, h = 0.25)',
-      examTrick: 'On fx-991MS, definite integrals MUST use comma syntax: ∫(1÷(1+X^2), 0, 1) using the physical comma (,) key!',
-      modelNote: 'Use the physical , key between expression, lower limit, and upper limit — missing commas cause Syntax ERROR.',
-      steps: [
-        { group: '1. Build Table', title: 'Type 1÷(1+X²)', key: 'alpha', detail: 'Enter 1 ÷ ( 1 + ALPHA ) x² ), then press CALC at 0, 0.25, 0.5, 0.75, 1.', exprHtml: '1÷(1+X²)', result: '0.94118' },
-        { group: '2. Verify ∫', title: 'Press ∫dx button', key: 'integral', detail: 'Opens "∫(" on MS line 1.', exprHtml: '∫(_' },
-        { group: '2. Verify ∫', title: 'Enter expr then comma ,', key: 'commaSep', detail: 'Type 1÷(1+X²), then press the physical , key.', exprHtml: '∫(1÷(1+X²),_' },
-        { group: '2. Verify ∫', title: 'Enter limits 0,1) and =', key: 'equals', detail: 'Finish with 0 , 1 ) and press = (~2s solve) → 0.785398!', exprHtml: '∫(1÷(1+X²),0,1)', result: '0.785398' },
-      ],
-    };
-  }
-
   if (
     topicId === 'gauss-elimination-pivoting' ||
     topicId === 'gauss-jordan' ||
@@ -649,6 +617,38 @@ function getWorkflow(topicId: string, model: CalcModelId): TopicCalcWorkflow | n
         { group: '1. Open EQN', title: isEX ? 'Press A [(−)]' : 'Press 5 (EQN)', key: isEX ? 'neg' : 'n5', detail: isEX ? 'Opens 1:Simul Equation.' : 'Lists 4 equation templates.', exprHtml: isEX ? '1:Simul Equation' : '2:aₙX+bₙY+cₙZ=dₙ' },
         { group: '1. Open EQN', title: isEX ? '1 → 3 Unknowns' : 'Press 2 for 3×3', key: isEX ? 'n3' : 'n2', detail: 'Augmented 3×4 matrix grid appears!', exprHtml: '[a₁  b₁  c₁ | d₁]' },
         { group: '2. Solve Ax=b', title: 'Enter row entries & =', key: 'equals', detail: 'Type each coefficient + =; final = prints Exact x (▼ for y, z; S⇔D for decimal)!', exprHtml: 'X = ?  Y = ?  Z = ?', result: 'x, y, z' },
+      ],
+    };
+  }
+
+  // Integration Topics: newton-cotes, romberg, gaussian-quadrature
+  if (isCW) {
+    return {
+      subtitle: 'Generate the y₀..yₙ table in HOME → Table, and verify your final integral via CATALOG → Integration!',
+      equationLabel: '∫₀¹ 1 / (1 + x²) dx  (n = 4, h = 0.25)',
+      examTrick: 'On 991CW, ∫□ moved inside CATALOG (book icon) → Func Analysis → Integration!',
+      modelNote: 'HOME → Table makes copying Simpson tables instant; CATALOG → Func Analysis gives the exact ∫ reference.',
+      steps: [
+        { group: '1. Build Table', title: 'HOME → Table', key: 'home', detail: 'Select Table under HOME, then TOOLS → Define f(x) = 1/(1+x²).', exprHtml: 'f(x)= 1/(1+x²)' },
+        { group: '1. Build Table', title: 'Set Start=0, End=1, Step=0.25', key: 'tools', detail: 'Under TOOLS → Table Range, enter Step 0.25 then Execute.', exprHtml: '0→1 step 0.25', result: 'TABLE READY' },
+        { group: '2. Verify ∫', title: 'Return HOME → Calculate', key: 'home', detail: 'Switch back to Calculate.', exprHtml: '▯' },
+        { group: '2. Verify ∫', title: 'Open CATALOG (📖)', key: 'catalog', detail: 'Navigate to Func Analysis → Integration ∫.', exprHtml: 'Func Analysis → ∫' },
+        { group: '2. Verify ∫', title: 'Evaluate exact integral', key: 'equals', detail: 'Enter integrand 1/(1+x²) and limits 0, 1 → EXE + FORMAT.', exprHtml: '∫₀¹ (1/(1+x²))dx', result: '0.785398' },
+      ],
+    };
+  }
+
+  if (isMS) {
+    return {
+      subtitle: 'MS has no TABLE mode: use CALC for each yᵢ, then verify using comma syntax ∫(expr, a, b)!',
+      equationLabel: '∫₀¹ 1 / (1 + x²) dx  (n = 4, h = 0.25)',
+      examTrick: 'On fx-991MS, definite integrals MUST use comma syntax: ∫(1÷(1+X^2), 0, 1) using the physical comma (,) key!',
+      modelNote: 'Use the physical , key between expression, lower limit, and upper limit — missing commas cause Syntax ERROR.',
+      steps: [
+        { group: '1. Build Table', title: 'Type 1÷(1+X²)', key: 'alpha', detail: 'Enter 1 ÷ ( 1 + ALPHA ) x² ), then press CALC at 0, 0.25, 0.5, 0.75, 1.', exprHtml: '1÷(1+X²)', result: '0.94118' },
+        { group: '2. Verify ∫', title: 'Press ∫dx button', key: 'integral', detail: 'Opens "∫(" on MS line 1.', exprHtml: '∫(_' },
+        { group: '2. Verify ∫', title: 'Enter expr then comma ,', key: 'commaSep', detail: 'Type 1÷(1+X²), then press the physical , key.', exprHtml: '∫(1÷(1+X²),_' },
+        { group: '2. Verify ∫', title: 'Enter limits 0,1) and =', key: 'equals', detail: 'Finish with 0 , 1 ) and press = (~2s solve) → 0.785398!', exprHtml: '∫(1÷(1+X²),0,1)', result: '0.785398' },
       ],
     };
   }
