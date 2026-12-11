@@ -7,7 +7,8 @@ type KeyId =
   | 'shift' | 'alpha' | 'mode' | 'on' | 'replay' | 'del' | 'ac'
   | 'fraction' | 'sqrt' | 'square' | 'power' | 'log' | 'ln' | 'sin' | 'cos' | 'tan'
   | 'lparen' | 'rparen' | 'comma' | 'div' | 'mul' | 'minus' | 'plus' | 'equals'
-  | 'n0' | 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' | 'n7' | 'n8' | 'n9' | 'dot' | 'neg';
+  | 'n0' | 'n1' | 'n2' | 'n3' | 'n4' | 'n5' | 'n6' | 'n7' | 'n8' | 'n9' | 'dot' | 'neg'
+  | 'calc' | 'integral' | 'inverse' | 'logbase' | 'dms' | 'rcl' | 'eng' | 'sd' | 'memory' | 'ans';
 
 type KeyDef = { id: KeyId; label: string; sub?: string; tone?: 'function' | 'control' | 'operator' | 'number' };
 
@@ -20,10 +21,10 @@ const KEY_ROWS: KeyDef[][] = [
     { id: 'on', label: 'ON', tone: 'control' },
   ],
   [
-    { id: 'del', label: 'CALC', sub: 'SOLVE', tone: 'function' },
-    { id: 'fraction', label: '∫ / □', tone: 'function' },
-    { id: 'power', label: 'x⁻¹', tone: 'function' },
-    { id: 'log', label: 'log□', tone: 'function' },
+    { id: 'calc', label: 'CALC', sub: 'SOLVE', tone: 'function' },
+    { id: 'integral', label: '∫ / □', tone: 'function' },
+    { id: 'inverse', label: 'x⁻¹', tone: 'function' },
+    { id: 'logbase', label: 'log□', tone: 'function' },
   ],
   [
     { id: 'fraction', label: 'a b/c', sub: 'd/c', tone: 'function' },
@@ -35,18 +36,18 @@ const KEY_ROWS: KeyDef[][] = [
   ],
   [
     { id: 'neg', label: '(−)', tone: 'operator' },
-    { id: 'comma', label: '° ′ ″', tone: 'function' },
+    { id: 'dms', label: '° ′ ″', tone: 'function' },
     { id: 'sin', label: 'hyp / sin', sub: 'sin⁻¹', tone: 'function' },
     { id: 'cos', label: 'cos', sub: 'cos⁻¹', tone: 'function' },
     { id: 'tan', label: 'tan', sub: 'tan⁻¹', tone: 'function' },
   ],
   [
-    { id: 'del', label: 'RCL', sub: 'STO', tone: 'function' },
-    { id: 'comma', label: 'ENG', tone: 'function' },
+    { id: 'rcl', label: 'RCL', sub: 'STO', tone: 'function' },
+    { id: 'eng', label: 'ENG', tone: 'function' },
     { id: 'lparen', label: '(', tone: 'operator' },
     { id: 'rparen', label: ')', tone: 'operator' },
-    { id: 'fraction', label: 'S⇔D', tone: 'function' },
-    { id: 'plus', label: 'M+', tone: 'function' },
+    { id: 'sd', label: 'S⇔D', tone: 'function' },
+    { id: 'memory', label: 'M+', tone: 'function' },
   ],
   [
     { id: 'n7', label: '7', tone: 'number' },
@@ -73,7 +74,7 @@ const KEY_ROWS: KeyDef[][] = [
     { id: 'n0', label: '0', tone: 'number' },
     { id: 'dot', label: '.', tone: 'number' },
     { id: 'comma', label: '×10ˣ', tone: 'function' },
-    { id: 'equals', label: 'Ans', tone: 'function' },
+    { id: 'ans', label: 'Ans', tone: 'function' },
     { id: 'equals', label: '=', tone: 'operator' },
   ],
 ];
@@ -138,7 +139,8 @@ const BISECTION_STEPS: Step[] = [
 
 const KEY_INPUT: Partial<Record<KeyId, string>> = {
   lparen: '(', rparen: ')', comma: 'E', div: '÷', mul: '×', minus: '−', plus: '+',
-  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', neg: '(−)', power: '^',
+  n0: '0', n1: '1', n2: '2', n3: '3', n4: '4', n5: '5', n6: '6', n7: '7', n8: '8', n9: '9', dot: '.', neg: '(−)',
+  calc: 'CALC', integral: '∫', inverse: 'x⁻¹', logbase: 'log□', dms: '°′″', rcl: 'RCL', eng: 'ENG', sd: 'S⇔D', memory: 'M+', ans: 'Ans', power: '^',
 };
 
 const KEY_LABELS: Record<KeyId, string> = {
