@@ -238,6 +238,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [keyIndex, setKeyIndex] = useState(-1);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [autoWalk, setAutoWalk] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
 
   useEffect(() => {
@@ -270,7 +271,34 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
     return () => window.clearTimeout(timer);
   }, [isPlaying, isCalculatorStep, keyIndex, step]);
 
+  useEffect(() => {
+    if (!autoWalk) return;
+    if (stepIndex >= BISECTION_STEPS.length - 1) {
+      setAutoWalk(false);
+      return;
+    }
+    if (isCalculatorStep) {
+      if (keyIndex < 0) {
+        setKeyIndex(0);
+        setIsPlaying(true);
+        return;
+      }
+      if (isPlaying || keyIndex < step.keys.length - 1) return;
+      const timer = window.setTimeout(() => {
+        setStepIndex((index) => Math.min(BISECTION_STEPS.length - 1, index + 1));
+        setKeyIndex(-1);
+      }, 1400);
+      return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(() => {
+      setStepIndex((index) => Math.min(BISECTION_STEPS.length - 1, index + 1));
+      setKeyIndex(-1);
+    }, 2600);
+    return () => window.clearTimeout(timer);
+  }, [autoWalk, stepIndex, isCalculatorStep, keyIndex, isPlaying, step]);
+
   const goToStep = (next: number) => {
+    setAutoWalk(false);
     setIsPlaying(false);
     setKeyIndex(-1);
     setStepIndex(Math.max(0, Math.min(BISECTION_STEPS.length - 1, next)));
@@ -282,6 +310,7 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
   };
   const changeModel = (nextId: string) => {
     setModelId(nextId);
+    setAutoWalk(false);
     setKeyIndex(-1);
     setIsPlaying(false);
     try { window.localStorage.setItem('calcmethods-calculator-model', nextId); } catch {}
@@ -338,10 +367,12 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
               <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-[var(--ink-primary)]">Watch the key sequence</p><span className="font-mono text-[10px] text-[var(--ink-muted)]">{Math.max(0, keyIndex + 1)} / {step.keys.length} keys</span></div>
               <div className="mt-3 flex flex-wrap gap-1.5">{step.keys.map((key, index) => <span key={index} className={`rounded-md border px-2 py-1 font-mono text-xs font-bold ${index === keyIndex ? 'border-amber-500 bg-amber-300 text-black shadow-sm' : index < keyIndex ? 'border-[var(--converged-border)] bg-[var(--converged-soft)] text-[var(--converged)]' : 'border-[var(--border-main)] bg-[var(--bg-surface)] text-[var(--ink-secondary)]'}`}>{KEY_LABELS[key]}</span>)}</div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={playKeys} className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white"><Play className="h-3.5 w-3.5" /> {keyIndex >= 0 ? 'Replay keys' : 'Play key sequence'}</button>
-                <button type="button" onClick={() => { setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-main)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)]"><RotateCcw className="h-3.5 w-3.5" /> Reset</button>
-                {isPlaying && <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--converged)]"><Pause className="h-3 w-3" /> Playing…</span>}
+                <button type="button" onClick={() => { setAutoWalk(false); playKeys(); }} className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-3 py-2 text-xs font-bold text-white"><Play className="h-3.5 w-3.5" /> Replay keys</button>
+                <button type="button" onClick={() => { setAutoWalk((value) => !value); setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-main)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)]">{autoWalk ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{autoWalk ? 'Stop walkthrough' : 'Auto walkthrough'}</button>
+                <button type="button" onClick={() => { setIsPlaying(false); setKeyIndex(-1); }} className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-main)] px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)]"><RotateCcw className="h-3.5 w-3.5" /> Reset keys</button>
               </div>
+              <div className="mt-2 text-[10px] text-[var(--ink-muted)]">Auto walkthrough pauses on reasoning checkpoints and advances the table as each calculation finishes.</div>
+
             </div>
           ) : (
             <div className="flex items-start gap-2 rounded-xl border border-[var(--converged-border)] bg-[var(--converged-soft)] p-3 text-xs leading-relaxed text-[var(--ink-secondary)]"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--converged)]" />This is a paper-and-reasoning step. No calculator keys are needed here. Read the sign test and interval update before continuing.</div>
