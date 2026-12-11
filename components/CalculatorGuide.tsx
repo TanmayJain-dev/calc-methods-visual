@@ -598,6 +598,61 @@ function getWorkflow(topicId: string, model: CalcModelId): TopicCalcWorkflow | n
     };
   }
 
+  if (
+    topicId === 'gauss-elimination-pivoting' ||
+    topicId === 'gauss-jordan' ||
+    topicId === 'lu-cholesky'
+  ) {
+    if (isCW) {
+      return {
+        subtitle: 'Verify your 3×3 hand-solved solution [x, y, z] in 10 seconds using HOME → Equation!',
+        equationLabel: 'Verify Ax = b (3×3 Simultaneous System)',
+        examTrick: 'Always verify your final x, y, z before leaving the exam hall via Equation → Simul Equation → 3 Unknowns!',
+        modelNote: 'fx-991CW: HOME → Equation → OK → Simul Equation → 3 Unknowns → EXE.',
+        steps: [
+          { group: '1. Open Equation', title: 'Press HOME 🏠', key: 'home', detail: 'Open the app grid.', exprHtml: 'Select: Equation' },
+          { group: '1. Open Equation', title: 'Select Equation & OK', key: 'ok', detail: 'Choose Simul Equation → 3 Unknowns.', exprHtml: 'Simul Eq: 2~4 Unknowns' },
+          { group: '1. Open Equation', title: 'Press 3 Unknowns', key: 'n3', detail: 'Grid opens for a₁x + b₁y + c₁z = d₁.', exprHtml: '[a₁  b₁  c₁ | d₁]' },
+          { group: '2. Solve Ax=b', title: 'Enter coefficients & EXE', key: 'equals', detail: 'Press EXE after every entry, then one final EXE gives x, ▼ gives y, ▼ gives z (tap FORMAT if fraction)!', exprHtml: 'x = ?  y = ?  z = ?', result: 'x, y, z' },
+        ],
+      };
+    }
+
+    if (isMS) {
+      return {
+        subtitle: 'Verify your 3×3 hand-solved solution using MODE (3×) → 1: EQN → 3 Unknowns!',
+        equationLabel: 'Verify Ax = b (3×3 Simultaneous System)',
+        examTrick: 'On fx-991MS, press MODE 3 times to see EQN (1), pick 3 Unknowns, then enter rows a₁, b₁, c₁, d₁!',
+        modelNote: 'MS prompts one coefficient at a time (a1?, b1?, c1?, d1?...) and prints x, y, z as decimals directly.',
+        steps: [
+          { group: '1. Open EQN', title: 'Press MODE 3 times', key: 'mode', detail: 'Cycle MODE until "EQN  MAT  VCT / 1   2   3" appears.', exprHtml: 'EQN  MAT  VCT' },
+          { group: '1. Open EQN', title: 'Press 1 for EQN', key: 'n1', detail: 'Displays "Unknowns? 2  3".', exprHtml: 'Unknowns?  2   3' },
+          { group: '1. Open EQN', title: 'Press 3 Unknowns', key: 'n3', detail: 'Prompts a1? on line 1.', exprHtml: 'a1?' },
+          { group: '2. Solve Ax=b', title: 'Type coefficients + =', key: 'equals', detail: 'Press = after each entry a1..d3; final = displays x=, ▼ gives y=, z=!', exprHtml: 'x=  |  y=  |  z=', result: 'x, y, z' },
+        ],
+      };
+    }
+
+    return {
+      subtitle: isEX
+        ? 'Verify your 3×3 Gauss/LU answer [x, y, z] in 10 seconds via MENU → A: Equation!'
+        : 'Verify your 3×3 Gauss/LU answer [x, y, z] in 10 seconds via MODE → 5: EQN!',
+      equationLabel: 'Verify Ax = b (3×3 Simultaneous System)',
+      examTrick: isEX
+        ? 'Press MENU → A [(-)] → 1: Simul Equation → 3 to check every elimination step!'
+        : 'Press MODE → 5: EQN → 2 (aₙX+bₙY+cₙZ=dₙ) to cross-check your hand-solved x, y, z — or use MODE → 6: MATRIX for A⁻¹!',
+      modelNote: isEX
+        ? '991EX: MENU → (−) for A:Equation → 1 → 3 Unknowns.'
+        : '991ES PLUS: MODE → 5 (EQN) → 2 (3-unknown matrix); press S⇔D for decimal check.',
+      steps: [
+        { group: '1. Open EQN', title: isEX ? 'Press MENU' : 'Press MODE', key: 'mode', detail: isEX ? 'Open ClassWiz icon menu.' : 'Open Casio mode list.', exprHtml: isEX ? 'A: Equation/Func' : '5:EQN   6:MATRIX' },
+        { group: '1. Open EQN', title: isEX ? 'Press A [(−)]' : 'Press 5 (EQN)', key: isEX ? 'neg' : 'n5', detail: isEX ? 'Opens 1:Simul Equation.' : 'Lists 4 equation templates.', exprHtml: isEX ? '1:Simul Equation' : '2:aₙX+bₙY+cₙZ=dₙ' },
+        { group: '1. Open EQN', title: isEX ? '1 → 3 Unknowns' : 'Press 2 for 3×3', key: isEX ? 'n3' : 'n2', detail: 'Augmented 3×4 matrix grid appears!', exprHtml: '[a₁  b₁  c₁ | d₁]' },
+        { group: '2. Solve Ax=b', title: 'Enter row entries & =', key: 'equals', detail: 'Type each coefficient + =; final = prints Exact x (▼ for y, z; S⇔D for decimal)!', exprHtml: 'X = ?  Y = ?  Z = ?', result: 'x, y, z' },
+      ],
+    };
+  }
+
   // ES PLUS & EX Integration
   return {
     subtitle: isEX
@@ -619,7 +674,17 @@ function getWorkflow(topicId: string, model: CalcModelId): TopicCalcWorkflow | n
 }
 
 export function hasCalculatorGuide(topicId: string): boolean {
-  return ['bisection', 'newton-raphson', 'secant', 'newton-cotes', 'romberg', 'gaussian-quadrature'].includes(topicId);
+  return [
+    'bisection',
+    'newton-raphson',
+    'secant',
+    'newton-cotes',
+    'romberg',
+    'gaussian-quadrature',
+    'gauss-elimination-pivoting',
+    'gauss-jordan',
+    'lu-cholesky',
+  ].includes(topicId);
 }
 
 export function getCalculatorSubtitle(topicId: string): string {
