@@ -24,7 +24,7 @@ export function PYQCarousel({ pyqs }: PYQCarouselProps) {
   const item = pyqs[safeIdx];
 
   return (
-    <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
+    <section className="rounded-md border border-[var(--border-main)] bg-[var(--bg-surface)] p-4 sm:p-6 space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <Award className="w-4 h-4 text-[var(--accent)] shrink-0" />
@@ -76,7 +76,7 @@ export function PYQCarousel({ pyqs }: PYQCarouselProps) {
           {item.solutionSteps.map((s, idx) => (
             <li
               key={idx}
-              className="flex items-start gap-2.5 text-sm text-[var(--ink-secondary)] leading-relaxed"
+              className="flex items-start gap-3 text-[15px] text-[var(--ink-secondary)] leading-relaxed"
             >
               <span className="font-mono tabular-nums text-[var(--converged)] font-semibold shrink-0 mt-0.5">
                 {idx + 1}.
