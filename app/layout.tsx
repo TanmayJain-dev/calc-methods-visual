@@ -54,8 +54,8 @@ const GA_MEASUREMENT_ID =
   "G-S23Q4YKQMC";
 
 export const viewport: Viewport = {
-  width: 1280,
-  initialScale: undefined,
+  width: "device-width",
+  initialScale: 1,
 };
 const GOOGLE_VERIFICATION =
   process.env.GOOGLE_SITE_VERIFICATION ||
