@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, ExternalLink, GripHorizontal, Sparkles, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, Copy, ExternalLink, Sparkles, X } from 'lucide-react';
 import {
   AHEAD_COURSE_URL,
   type AheadCoupon,
@@ -9,24 +9,42 @@ import {
   reportUniqueCouponCopy,
 } from '../lib/aheadCoupon';
 
-interface Pos {
+type DockSide = 'top' | 'left' | 'right';
+
+interface DockState {
+  dock: DockSide;
+  /** Horizontal offset (px from left) when docked 'top', or vertical offset (px from top) when docked 'left'|'right'. */
+  offset: number;
+}
+
+interface DragCoords {
   x: number;
   y: number;
 }
 
-const STORAGE_KEY = 'calcmethods-ahead-bubble-pos-v1';
+const STORAGE_KEY = 'calcmethods-ahead-dock-v2';
+
+function getHeaderBottom(): number {
+  if (typeof document === 'undefined') return 56;
+  const header = document.querySelector('header');
+  if (!header) return window.innerWidth < 1024 ? 92 : 56;
+  return Math.round(header.getBoundingClientRect().bottom);
+}
 
 /**
- * Draggable AheadOfficial medallion promo bubble.
- * Can be dragged freely anywhere inside the viewport (desktop + touch),
- * cleanly anchors the coupon popup inside screen bounds, and stays visible.
+ * Snap-docked AheadOfficial promo widget:
+ * - Dragging turns it into a free orb following the pointer.
+ * - Releasing ALWAYS snaps strictly to Top (hanging by a thread under the navbar),
+ *   Left Wall (flush left-edge pull-tab), or Right Wall (flush right-edge pull-tab).
  */
 export function AheadPromoWidget() {
   const [couponCode, setCouponCode] = useState<AheadCoupon>('AHDGARV');
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [pos, setPos] = useState<Pos | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
+
+  const [dockState, setDockState] = useState<DockState | null>(null);
+  const [dragPos, setDragPos] = useState<DragCoords | null>(null);
+  const [headerBottom, setHeaderBottom] = useState(56);
 
   const dragRef = useRef<{
     startX: number;
@@ -35,49 +53,114 @@ export function AheadPromoWidget() {
     origY: number;
     moved: boolean;
   } | null>(null);
-  const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const widgetRef = useRef<HTMLDivElement | null>(null);
 
-  const clampPos = (x: number, y: number, snapEdge = false): Pos => {
-    const bw = bubbleRef.current?.offsetWidth || 56;
-    const bh = bubbleRef.current?.offsetHeight || 56;
-    const bottomReserve = window.innerWidth < 1024 ? 66 : 10;
-    const maxX = Math.max(8, window.innerWidth - bw - 8);
-    const maxY = Math.max(8, window.innerHeight - bh - bottomReserve);
-    let nx = Math.min(Math.max(8, x), maxX);
-    if (snapEdge) {
-      if (nx <= 22) nx = 10;
-      else if (maxX - nx <= 22) nx = maxX;
-    }
-    return {
-      x: nx,
-      y: Math.min(Math.max(8, y), maxY),
-    };
-  };
+  const clampTopOffset = useCallback((x: number) => {
+    const bw = 56;
+    const minX = 20;
+    const maxX = Math.max(minX, window.innerWidth - bw - 16);
+    return Math.min(Math.max(minX, x), maxX);
+  }, []);
+
+  const clampSideOffset = useCallback((y: number, hBottom: number) => {
+    const tabHeight = 52;
+    const minY = hBottom + 14;
+    const bottomReserve = window.innerWidth < 1024 ? 70 : 18;
+    const maxY = Math.max(minY, window.innerHeight - tabHeight - bottomReserve);
+    return Math.min(Math.max(minY, y), maxY);
+  }, []);
+
+  const syncDockLayout = useCallback(() => {
+    const hb = getHeaderBottom();
+    setHeaderBottom(hb);
+
+    setDockState((prev) => {
+      if (!prev) {
+        // Default: hanging lantern near top-right on desktop, compact right-edge tab on phones
+        if (window.innerWidth < 768) {
+          return {
+            dock: 'right',
+            offset: clampSideOffset(Math.round(window.innerHeight * 0.62), hb),
+          };
+        }
+        return {
+          dock: 'top',
+          offset: clampTopOffset(window.innerWidth - 76),
+        };
+      }
+      if (prev.dock === 'top') {
+        return { dock: 'top', offset: clampTopOffset(prev.offset) };
+      }
+      return { dock: prev.dock, offset: clampSideOffset(prev.offset, hb) };
+    });
+  }, [clampSideOffset, clampTopOffset]);
 
   useEffect(() => {
+    const hb = getHeaderBottom();
+    setHeaderBottom(hb);
+
     try {
       const saved = window.sessionStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
-        if (typeof parsed?.x === 'number' && typeof parsed?.y === 'number') {
-          setPos(clampPos(parsed.x, parsed.y));
-          return;
+        const parsed = JSON.parse(saved) as Partial<DockState>;
+        if (
+          (parsed.dock === 'top' || parsed.dock === 'left' || parsed.dock === 'right') &&
+          typeof parsed.offset === 'number'
+        ) {
+          setDockState({
+            dock: parsed.dock,
+            offset:
+              parsed.dock === 'top'
+                ? clampTopOffset(parsed.offset)
+                : clampSideOffset(parsed.offset, hb),
+          });
+        } else {
+          syncDockLayout();
         }
+      } else {
+        syncDockLayout();
       }
     } catch {
-      // Ignore storage errors
+      syncDockLayout();
     }
 
-    const handleResize = () => {
-      setPos((prev) => (prev ? clampPos(prev.x, prev.y) : prev));
+    const onResize = () => syncDockLayout();
+    const onScroll = () => setHeaderBottom(getHeaderBottom());
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll);
     };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
+  }, [clampSideOffset, clampTopOffset, syncDockLayout]);
+
+  const computeNearestDock = (boxX: number, boxY: number): DockState => {
+    const hb = getHeaderBottom();
+    setHeaderBottom(hb);
+    const w = widgetRef.current?.offsetWidth || 56;
+    const h = widgetRef.current?.offsetHeight || 56;
+    const cx = boxX + w / 2;
+    const cy = boxY + h / 2;
+
+    const distLeft = cx;
+    const distRight = Math.max(0, window.innerWidth - cx);
+    // Top bar thread ceiling target (~34px below navbar bottom)
+    const distTop = Math.max(0, cy - (hb + 36));
+
+    // Prefer top only when closer to ceiling than either side wall (or dragged directly into header bar)
+    const minDist = Math.min(distLeft, distRight, distTop);
+    if (minDist === distTop) {
+      return { dock: 'top', offset: clampTopOffset(cx - 28) };
+    }
+    if (distLeft <= distRight) {
+      return { dock: 'left', offset: clampSideOffset(cy - 26, hb) };
+    }
+    return { dock: 'right', offset: clampSideOffset(cy - 26, hb) };
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const el = bubbleRef.current;
+    const el = widgetRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
     el.setPointerCapture(e.pointerId);
@@ -95,12 +178,16 @@ export function AheadPromoWidget() {
     if (!d) return;
     const dx = e.clientX - d.startX;
     const dy = e.clientY - d.startY;
-    if (!d.moved && Math.hypot(dx, dy) > 5) {
+    if (!d.moved && Math.hypot(dx, dy) > 6) {
       d.moved = true;
-      setIsDragging(true);
+      setPopoverOpen(false);
     }
     if (d.moved) {
-      setPos(clampPos(d.origX + dx, d.origY + dy));
+      const bw = 56;
+      const bh = 56;
+      const nx = Math.min(Math.max(4, d.origX + dx), Math.max(4, window.innerWidth - bw - 4));
+      const ny = Math.min(Math.max(4, d.origY + dy), Math.max(4, window.innerHeight - bh - 4));
+      setDragPos({ x: nx, y: ny });
     }
   };
 
@@ -109,28 +196,27 @@ export function AheadPromoWidget() {
     if (!d) return;
     dragRef.current = null;
     try {
-      bubbleRef.current?.releasePointerCapture(e.pointerId);
+      widgetRef.current?.releasePointerCapture(e.pointerId);
     } catch {
       // Ignore release errors
     }
 
     if (d.moved) {
-      setIsDragging(false);
-      setPos((curr) => {
-        const snapped = curr ? clampPos(curr.x, curr.y, true) : curr;
-        if (snapped) {
-          try {
-            window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapped));
-          } catch {
-            // Ignore storage errors
-          }
-        }
-        return snapped;
-      });
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      const snapped = computeNearestDock(d.origX + dx, d.origY + dy);
+      setDragPos(null);
+      setDockState(snapped);
+      try {
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(snapped));
+      } catch {
+        // Ignore storage errors
+      }
       return;
     }
 
-    // Genuine tap / click toggles popover and rolls 50/50 coupon
+    // Genuine click / tap toggles the coupon card
+    setDragPos(null);
     setPopoverOpen((prev) => {
       const next = !prev;
       if (next) {
@@ -153,96 +239,180 @@ export function AheadPromoWidget() {
     }
   };
 
-  // Compute smart viewport-safe popup placement relative to current bubble position
-  const getPopoverStyle = (): React.CSSProperties | undefined => {
-    if (!pos || typeof window === 'undefined') return undefined;
-    const openRightSide = pos.x < window.innerWidth / 2;
-    const openBelow = pos.y < window.innerHeight / 2;
-    const top = openBelow ? Math.min(pos.y + 68, window.innerHeight - 270) : undefined;
-    const bottom = !openBelow ? Math.min(window.innerHeight - pos.y + 12, window.innerHeight - 270) : undefined;
-    return {
-      top: top !== undefined ? Math.max(12, top) : undefined,
-      bottom: bottom !== undefined ? Math.max(12, bottom) : undefined,
-      left: openRightSide ? Math.max(12, Math.min(pos.x, window.innerWidth - 348)) : undefined,
-      right: !openRightSide ? Math.max(12, Math.min(window.innerWidth - pos.x - 56, window.innerWidth - 348)) : undefined,
-    };
+  const activeDock: DockState = dockState ?? { dock: 'top', offset: 1320 };
+  const isDragging = dragPos !== null;
+
+  // Smart dialog placement anchored right beside whichever edge hosts the snapped widget
+  const getPopoverStyle = (): React.CSSProperties => {
+    if (typeof window === 'undefined') return {};
+    const cardW = Math.min(336, window.innerWidth - 24);
+    if (activeDock.dock === 'top') {
+      const left = Math.min(
+        Math.max(12, activeDock.offset - cardW + 56),
+        Math.max(12, window.innerWidth - cardW - 12)
+      );
+      return {
+        top: `${headerBottom + 96}px`,
+        left: `${left}px`,
+      };
+    }
+
+    const top = Math.min(
+      Math.max(headerBottom + 12, activeDock.offset - 40),
+      Math.max(headerBottom + 12, window.innerHeight - 280)
+    );
+    if (activeDock.dock === 'left') {
+      return { top: `${top}px`, left: '72px' };
+    }
+    return { top: `${top}px`, right: '72px' };
   };
+
+  const wrapperPositionStyle: React.CSSProperties = isDragging
+    ? { left: `${dragPos.x}px`, top: `${dragPos.y}px` }
+    : activeDock.dock === 'top'
+    ? { left: `${activeDock.offset}px`, top: `${headerBottom}px` }
+    : activeDock.dock === 'left'
+    ? { left: '0px', top: `${activeDock.offset}px` }
+    : { right: '0px', top: `${activeDock.offset}px` };
 
   return (
     <>
-      {/* Movable Bubble (default anchored bottom-right on phones, top-right lantern on desktop until dragged) */}
       <div
-        ref={bubbleRef}
+        ref={widgetRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        style={
-          pos
-            ? { left: `${pos.x}px`, top: `${pos.y}px` }
-            : undefined
-        }
-        className={`fixed z-35 flex flex-col items-center select-none touch-none ${
-          isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab'
-        } ${
-          pos
-            ? ''
-            : 'bottom-16 right-3 md:bottom-auto md:top-14 md:right-5'
+        style={wrapperPositionStyle}
+        data-dock={isDragging ? 'dragging' : activeDock.dock}
+        className={`fixed z-35 select-none touch-none ${
+          isDragging
+            ? 'cursor-grabbing scale-105'
+            : 'cursor-grab transition-all duration-300 ease-out'
         }`}
-        aria-label="AheadOfficial Course Offer (Drag to move anywhere, tap to open)"
+        aria-label="AheadOfficial Course Offer (Drag to top thread or left/right edge to snap)"
       >
-        {!pos && (
-          <div className="hidden md:block w-[1.5px] h-8 bg-gradient-to-b from-[#0B2E96] via-[#26C6F9] to-[#0B2E96] opacity-75 pointer-events-none" />
+        {/* 1. Floating Orb while actively dragging */}
+        {isDragging && (
+          <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-[#0A1C4A] via-[#0B2E96] to-[#061233] border-2 border-[#26C6F9] shadow-[0_14px_32px_rgba(11,46,150,0.55)] flex items-center justify-center ring-4 ring-[#26C6F9]/25">
+            <img
+              src="/brand/ahead-icon.svg"
+              alt="Ahead Course"
+              className="w-7 h-7 rounded pointer-events-none"
+              draggable={false}
+            />
+            <span className="absolute -bottom-1.5 px-1.5 py-[1px] rounded-full bg-[#26C6F9] text-[#061233] font-mono text-[8.5px] font-extrabold tracking-tight shadow">
+              SNAP
+            </span>
+          </div>
         )}
 
-        <div className="relative group">
+        {/* 2. Top-Docked Hanging Medallion on a Thread */}
+        {!isDragging && activeDock.dock === 'top' && (
+          <div
+            className="flex flex-col items-center motion-safe:animate-[aheadSway_4.5s_ease-in-out_infinite] hover:[animation-play-state:paused]"
+            style={{ transformOrigin: 'top center' }}
+          >
+            {/* Anchor knot + taut thread touching bottom of navbar */}
+            <div className="w-1.5 h-1.5 rounded-full bg-[#26C6F9] -mt-[3px] shadow-[0_0_6px_rgba(38,198,249,0.75)]" />
+            <div className="w-[1.5px] h-7 sm:h-8 bg-gradient-to-b from-[#26C6F9] via-[#0B2E96] to-[#26C6F9]/90" />
+
+            <button
+              type="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setPopoverOpen((p) => {
+                    const next = !p;
+                    if (next) {
+                      setCouponCode(pickRandomAheadCoupon());
+                      setCopied(false);
+                    }
+                    return next;
+                  });
+                }
+              }}
+              title="Hanging AheadOfficial offer • Drag to left/right edge or click for coupon"
+              className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-[#0A1C4A] via-[#0B2E96] to-[#061233] border-2 border-[#26C6F9]/85 shadow-[0_10px_28px_rgba(11,46,150,0.45)] flex items-center justify-center hover:scale-105 transition-transform pointer-events-none"
+            >
+              <img
+                src="/brand/ahead-icon.svg"
+                alt="Ahead Course"
+                className="w-6 h-6 sm:w-8 sm:h-8 rounded pointer-events-none"
+                draggable={false}
+              />
+              <span className="absolute -bottom-1.5 px-1.5 py-[1px] rounded-full bg-[#26C6F9] text-[#061233] font-mono text-[8.5px] sm:text-[9px] font-extrabold tracking-tight shadow">
+                OFFER
+              </span>
+            </button>
+          </div>
+        )}
+
+        {/* 3. Left-Edge Connected Pull Tab */}
+        {!isDragging && activeDock.dock === 'left' && (
           <button
             type="button"
             tabIndex={0}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                setPopoverOpen((p) => {
-                  const next = !p;
-                  if (next) {
-                    setCouponCode(pickRandomAheadCoupon());
-                    setCopied(false);
-                  }
-                  return next;
-                });
+                setPopoverOpen((p) => !p);
               }
             }}
-            title="Drag anywhere or click for AheadOfficial discount code"
-            className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-gradient-to-br from-[#0A1C4A] via-[#0B2E96] to-[#061233] border-2 border-[#26C6F9]/80 shadow-[0_10px_28px_rgba(11,46,150,0.45)] flex items-center justify-center hover:scale-105 transition-transform motion-safe:animate-[aheadSway_4.5s_ease-in-out_infinite] hover:[animation-play-state:paused] pointer-events-none"
+            title="AheadOfficial offer docked left • Drag to top or right edge, or click for coupon"
+            className="flex items-center gap-2 pl-2 pr-3 py-2 rounded-l-none rounded-r-full bg-gradient-to-r from-[#061233] via-[#0B2E96] to-[#0A1C4A] border-2 border-l-0 border-[#26C6F9]/85 shadow-[6px_6px_22px_rgba(11,46,150,0.42)] hover:pl-3 transition-all pointer-events-none"
           >
-            <img
-              src="/brand/ahead-icon.svg"
-              alt="Ahead Course"
-              className="w-6 h-6 md:w-8 md:h-8 rounded pointer-events-none"
-              draggable={false}
-            />
-            <span className="absolute -bottom-1.5 px-1.5 py-[1px] rounded-full bg-[#26C6F9] text-[#061233] font-mono text-[8.5px] md:text-[9px] font-extrabold tracking-tight shadow">
-              OFFER
-            </span>
+            <span className="w-1 h-6 rounded-full bg-[#26C6F9] shrink-0" />
+            <div className="flex flex-col items-center">
+              <img
+                src="/brand/ahead-icon.svg"
+                alt="Ahead Course"
+                className="w-6 h-6 rounded pointer-events-none"
+                draggable={false}
+              />
+              <span className="mt-0.5 text-[7.5px] font-mono font-extrabold tracking-tight text-[#7DD3FC] leading-none">
+                OFFER
+              </span>
+            </div>
           </button>
+        )}
 
-          {/* Subtle drag affordance chip on hover */}
-          <span
-            className="hidden sm:flex items-center justify-center absolute -top-2 -left-1 w-5 h-5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-main)] text-[var(--ink-muted)] shadow-xs opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"
-            aria-hidden="true"
+        {/* 4. Right-Edge Connected Pull Tab */}
+        {!isDragging && activeDock.dock === 'right' && (
+          <button
+            type="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setPopoverOpen((p) => !p);
+              }
+            }}
+            title="AheadOfficial offer docked right • Drag to top or left edge, or click for coupon"
+            className="flex items-center gap-2 pl-3 pr-2 py-2 rounded-r-none rounded-l-full bg-gradient-to-l from-[#061233] via-[#0B2E96] to-[#0A1C4A] border-2 border-r-0 border-[#26C6F9]/85 shadow-[-6px_6px_22px_rgba(11,46,150,0.42)] hover:pr-3 transition-all pointer-events-none"
           >
-            <GripHorizontal className="w-3 h-3" />
-          </span>
-        </div>
+            <div className="flex flex-col items-center">
+              <img
+                src="/brand/ahead-icon.svg"
+                alt="Ahead Course"
+                className="w-6 h-6 rounded pointer-events-none"
+                draggable={false}
+              />
+              <span className="mt-0.5 text-[7.5px] font-mono font-extrabold tracking-tight text-[#7DD3FC] leading-none">
+                OFFER
+              </span>
+            </div>
+            <span className="w-1 h-6 rounded-full bg-[#26C6F9] shrink-0" />
+          </button>
+        )}
       </div>
 
-      {/* Compact Floating Popover Card */}
+      {/* Compact Coupon Popover Card anchored cleanly beside the current dock */}
       {popoverOpen && (
         <div
           style={getPopoverStyle()}
-          className={`fixed z-40 w-[calc(100vw-1.5rem)] max-w-[336px] rounded-2xl border border-[#26C6F9]/40 bg-[var(--bg-surface)] shadow-[0_20px_50px_rgba(6,18,51,0.35)] overflow-hidden ${
-            pos ? '' : 'bottom-[124px] md:bottom-auto md:top-[124px] right-3 sm:right-6'
-          }`}
+          className="fixed z-40 w-[calc(100vw-5.5rem)] max-w-[336px] rounded-2xl border border-[#26C6F9]/40 bg-[var(--bg-surface)] shadow-[0_20px_50px_rgba(6,18,51,0.35)] overflow-hidden"
           role="dialog"
           aria-label="AheadOfficial Course Discount"
         >
@@ -306,7 +476,7 @@ export function AheadPromoWidget() {
 
             <div className="flex items-center justify-between gap-2 pt-0.5">
               <span className="text-[11px] font-medium text-[var(--ink-muted)]">
-                Tip: Drag the bubble anywhere!
+                Drag to top thread or either side!
               </span>
               <a
                 href={AHEAD_COURSE_URL}
