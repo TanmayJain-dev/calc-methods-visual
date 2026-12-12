@@ -111,6 +111,22 @@ function StudioWorkspace() {
   const [visitedTopics, setVisitedTopics] = useState<Set<string>>(() => new Set([TOPICS[0].id]));
   const [activePdf, setActivePdf] = useState<ActivePdfDocument | null>(null);
 
+  const handleOpenPdf = (doc: ActivePdfDocument) => {
+    setActivePdf(doc);
+    if (typeof window !== 'undefined' && window.innerWidth < 768 && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {
+        // Ignore on browsers without Element Fullscreen support (e.g. iOS Safari)
+      });
+    }
+  };
+
+  const handleClosePdf = () => {
+    setActivePdf(null);
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
   useEffect(() => {
     const initialTheme = document.documentElement.getAttribute('data-theme');
     if (initialTheme === 'dark' || initialTheme === 'light') {
@@ -764,11 +780,11 @@ function StudioWorkspace() {
           )}
 
           {activeTab === 'pyqs' && (
-            <IpuArchiveView mode="pyqs" onOpenPdf={setActivePdf} />
+            <IpuArchiveView mode="pyqs" onOpenPdf={handleOpenPdf} />
           )}
 
           {activeTab === 'notes' && (
-            <IpuArchiveView mode="notes" onOpenPdf={setActivePdf} />
+            <IpuArchiveView mode="notes" onOpenPdf={handleOpenPdf} />
           )}
 
           {activeTab === 'mock' && <MockExamSimulator />}
@@ -818,7 +834,7 @@ function StudioWorkspace() {
       <AheadPromoWidget />
 
       {/* Borderless Google-Drive-style In-Tab PDF Viewer */}
-      <BorderlessPdfViewer doc={activePdf} onClose={() => setActivePdf(null)} />
+      <BorderlessPdfViewer doc={activePdf} onClose={handleClosePdf} />
 
       {/* Beginner Guided Tour Overlay */}
       <GuidedTourModal isOpen={tourOpen} onClose={() => setTourOpen(false)} />

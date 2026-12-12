@@ -5,13 +5,13 @@ import type * as PdfJsTypes from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
   CheckCircle2,
   Download,
-  ExternalLink,
   FileText,
   Loader2,
+  Maximize2,
+  Minimize2,
   RotateCcw,
+  ScrollText,
   X,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 
 export interface ActivePdfDocument {
@@ -59,7 +59,7 @@ function PdfPageCanvas({
           }
         }
       },
-      { rootMargin: '650px 0px' }
+      { rootMargin: '700px 0px' }
     );
 
     const activeObserver = new IntersectionObserver(
@@ -93,9 +93,15 @@ function PdfPageCanvas({
 
         const baseViewport = page.getViewport({ scale: 1 });
         const cssScale = targetWidth / baseViewport.width;
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const viewport = page.getViewport({ scale: cssScale * dpr });
+        // High minimum supersampling (2.25x..3.25x) so zoomed text/math stays razor sharp,
+        // while staying safely below WebKit's ~12M px canvas memory cap.
+        const targetDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.25), 3.25);
+        const cssW = Math.floor(targetWidth);
+        const cssH = Math.floor(targetWidth / (baseViewport.width / baseViewport.height));
+        const maxAreaScale = Math.sqrt(11_500_000 / Math.max(1, cssW * cssH));
+        const effDpr = Math.max(1, Math.min(targetDpr, maxAreaScale));
 
+        const viewport = page.getViewport({ scale: cssScale * effDpr });
         const canvas = canvasRef.current;
         if (!canvas || cancelled) return;
         const ctx = canvas.getContext('2d');
@@ -103,8 +109,8 @@ function PdfPageCanvas({
 
         canvas.width = Math.floor(viewport.width);
         canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${Math.floor(targetWidth)}px`;
-        canvas.style.height = `${Math.floor(targetWidth / (baseViewport.width / baseViewport.height))}px`;
+        canvas.style.width = `${cssW}px`;
+        canvas.style.height = `${cssH}px`;
 
         renderTask = page.render({
           canvasContext: ctx,
@@ -113,7 +119,7 @@ function PdfPageCanvas({
         await renderTask.promise;
         if (!cancelled) setRendered(true);
       } catch {
-        // Cancelled on resize/zoom/switch
+        // Cancelled on resize/pinch/switch
       }
     }
 
@@ -132,10 +138,10 @@ function PdfPageCanvas({
       data-page={pageNumber}
       data-rendered={rendered ? 'true' : 'false'}
       style={{ width: `${Math.floor(targetWidth)}px`, minHeight: `${expectedHeight}px` }}
-      className="relative mx-auto rounded-md bg-white shadow-[0_12px_36px_rgba(0,0,0,0.45)] overflow-hidden"
+      className="relative mx-auto rounded-[4px] sm:rounded-md bg-white shadow-[0_14px_40px_rgba(0,0,0,0.5)] overflow-hidden"
     >
       {!rendered && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white text-slate-400 text-xs font-mono">
+        <div className="absolute inset-0 flex items-center justify-center bg-white text-stone-400 text-xs font-mono">
           Page {pageNumber}
         </div>
       )}
@@ -145,9 +151,9 @@ function PdfPageCanvas({
 }
 
 /**
- * Seamless borderless Google-Drive-style inline PDF viewer:
- * Uses PDF.js canvas rendering so every page opens reliably on Android Chrome, iOS Safari,
- * WhatsApp/Instagram in-app browsers, and desktop without native plugin fallbacks.
+ * Seamless fullscreen-ready PDF viewer:
+ * - Slim single-line neutral obsidian floating bar (green Answers, crisp paper Question Paper).
+ * - True vector pinch-to-zoom on phones + double-tap reset/zoom (re-rasterizes via PDF.js instead of blurry scaling).
  */
 export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) {
   const [showingAnswers, setShowingAnswers] = useState(false);
@@ -156,22 +162,29 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
   const [pageRatio, setPageRatio] = useState(1 / 1.414);
   const [currentPage, setCurrentPage] = useState(1);
   const [zoom, setZoom] = useState(1);
+  const [pinchPreview, setPinchPreview] = useState(1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined'
-      ? Math.min(Math.max(260, window.innerWidth - (window.innerWidth < 640 ? 32 : 80)), 880)
-      : 840
+      ? Math.min(Math.max(260, window.innerWidth - (window.innerWidth < 640 ? 18 : 64)), 900)
+      : 860
   );
 
   const scrollBoxRef = useRef<HTMLDivElement | null>(null);
+  const zoomRef = useRef(1);
+  zoomRef.current = zoom;
+  const lastTapRef = useRef(0);
 
   useEffect(() => {
     if (!doc) return;
     setShowingAnswers(doc.initialMode === 'answers' && Boolean(doc.answersUrl));
     setZoom(1);
+    setPinchPreview(1);
     setCurrentPage(1);
+    setIsFullscreen(Boolean(document.fullscreenElement));
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -179,11 +192,17 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+
     window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('fullscreenchange', onFsChange);
 
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('fullscreenchange', onFsChange);
     };
   }, [doc, onClose]);
 
@@ -192,9 +211,9 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     if (!el || !doc) return;
 
     const measure = () => {
-      const pad = window.innerWidth < 640 ? 16 : 32;
+      const pad = window.innerWidth < 640 ? 10 : 28;
       const available = Math.max(260, el.clientWidth - pad);
-      const next = Math.min(available, 880);
+      const next = Math.min(available, 900);
       setViewportWidth((prev) => (Math.abs(prev - next) >= 16 ? next : prev));
     };
 
@@ -202,6 +221,83 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
+  }, [doc]);
+
+  // True two-finger pinch-to-zoom + double-tap toggle + trackpad Ctrl-pinch
+  useEffect(() => {
+    const el = scrollBoxRef.current;
+    if (!el || !doc) return;
+
+    let pinching = false;
+    let startDist = 0;
+    let startZoom = 1;
+    let liveFactor = 1;
+
+    const getDist = (t1: Touch, t2: Touch) =>
+      Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        pinching = true;
+        startDist = Math.max(10, getDist(e.touches[0], e.touches[1]));
+        startZoom = zoomRef.current;
+        liveFactor = 1;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (pinching && e.touches.length === 2) {
+        e.preventDefault();
+        const dist = getDist(e.touches[0], e.touches[1]);
+        const clampedNext = Math.min(3.0, Math.max(1.0, startZoom * (dist / startDist)));
+        liveFactor = clampedNext / startZoom;
+        setPinchPreview(liveFactor);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (pinching && e.touches.length < 2) {
+        pinching = false;
+        const committed = Math.min(3.0, Math.max(1.0, +(startZoom * liveFactor).toFixed(2)));
+        setPinchPreview(1);
+        setZoom(committed);
+        return;
+      }
+
+      if (e.touches.length === 0 && e.changedTouches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapRef.current < 270) {
+          setZoom((z) => (z > 1.15 ? 1 : 1.75));
+          lastTapRef.current = 0;
+        } else {
+          lastTapRef.current = now;
+        }
+      }
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        setZoom((z) => {
+          const factor = e.deltaY < 0 ? 1.1 : 0.9;
+          return Math.min(3.0, Math.max(1.0, +(z * factor).toFixed(2)));
+        });
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    el.addEventListener('wheel', onWheel, { passive: false });
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+      el.removeEventListener('wheel', onWheel);
+    };
   }, [doc]);
 
   const activeUrl =
@@ -223,6 +319,8 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     setPdfDoc(null);
     setNumPages(0);
     setCurrentPage(1);
+    setZoom(1);
+    setPinchPreview(1);
     if (scrollBoxRef.current) {
       scrollBoxRef.current.scrollTop = 0;
     }
@@ -278,13 +376,22 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     setCurrentPage(p);
   }, []);
 
+  const toggleFullscreen = () => {
+    if (typeof document === 'undefined') return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+  };
+
   if (!doc) return null;
 
   const pageWidth = Math.round(viewportWidth * zoom);
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/88 backdrop-blur-sm flex flex-col items-center p-2 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#0C0B0A]/94 backdrop-blur-md flex flex-col items-center p-1 sm:p-3"
       role="dialog"
       aria-modal="true"
       aria-label={doc.title}
@@ -292,94 +399,89 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* Floating Borderless Top Pill Bar */}
-      <div className="mb-2.5 sm:mb-3 max-w-[97vw] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 rounded-2xl sm:rounded-full bg-[#0F172A]/95 border border-white/15 px-3 sm:px-4 py-1.5 shadow-2xl text-white shrink-0">
-        <div className="flex items-center gap-2 text-xs sm:text-sm font-medium max-w-[160px] sm:max-w-[300px] truncate">
+      {/* Slim Single-Line Warm Obsidian Floating Bar */}
+      <div className="mb-1.5 sm:mb-2.5 w-full max-w-[900px] h-10 flex flex-nowrap items-center gap-1.5 sm:gap-2.5 rounded-full bg-[#1B1917]/92 border border-white/12 px-2.5 sm:px-3.5 shadow-[0_8px_30px_rgba(0,0,0,0.55)] text-stone-100 shrink-0">
+        {/* Title */}
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <FileText className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-          <span className="truncate">{doc.title}</span>
-          <span className="hidden md:inline-block text-[11px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-slate-200 shrink-0">
-            {activeLabel}
+          <span className="text-xs sm:text-[13px] font-medium truncate">
+            {doc.title}
           </span>
         </div>
 
+        {/* Compact Page Pill (and optional tap-to-reset zoom pill when zoomed in) */}
         {numPages > 0 && (
-          <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-white/10 text-slate-200 shrink-0">
+          <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-white/8 text-stone-300 shrink-0">
             {currentPage}/{numPages}
           </span>
         )}
 
-        {/* Compact Zoom Controls */}
-        <div className="flex items-center gap-0.5 rounded-full bg-white/10 px-1 py-0.5">
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.25).toFixed(2)))}
-            disabled={zoom <= 0.75}
-            className="p-1 rounded-full hover:bg-white/15 disabled:opacity-35 transition-colors"
-            title="Zoom out"
-            aria-label="Zoom out PDF"
-          >
-            <ZoomOut className="w-3.5 h-3.5" />
-          </button>
+        {zoom > 1.04 && (
           <button
             type="button"
             onClick={() => setZoom(1)}
-            className="px-1.5 text-[11px] font-mono tabular-nums text-slate-200 hover:text-white"
-            title="Fit width"
+            className="text-[10.5px] font-mono font-semibold tabular-nums px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-200 hover:bg-amber-400/25 transition-colors shrink-0"
+            title="Reset zoom to fit width"
           >
-            {Math.round(zoom * 100)}%
+            {Math.round(zoom * 100)}% &times;
           </button>
-          <button
-            type="button"
-            onClick={() => setZoom((z) => Math.min(2, +(z + 0.25).toFixed(2)))}
-            disabled={zoom >= 2}
-            className="p-1 rounded-full hover:bg-white/15 disabled:opacity-35 transition-colors"
-            title="Zoom in"
-            aria-label="Zoom in PDF"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        )}
 
+        {/* Green Answers / Paper Ivory Question Paper Toggle */}
         {doc.answersUrl && (
           <button
             type="button"
             onClick={() => setShowingAnswers((prev) => !prev)}
-            className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 ${
+            className={`px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition-all shrink-0 shadow-xs ${
               showingAnswers
-                ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                : 'bg-orange-500 text-slate-950 hover:bg-orange-400'
+                ? 'bg-[#F6F2E9] text-[#171512] hover:bg-white border border-stone-300'
+                : 'bg-emerald-500 text-emerald-950 hover:bg-emerald-400'
             }`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            {showingAnswers ? 'Question Paper' : 'View Answers'}
+            {showingAnswers ? (
+              <>
+                <ScrollText className="w-3.5 h-3.5 text-stone-700 shrink-0" />
+                <span className="sm:hidden">Paper</span>
+                <span className="hidden sm:inline">Question Paper</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Answers</span>
+              </>
+            )}
           </button>
         )}
 
+        {/* Download, Fullscreen & Close */}
         <a
           href={activeUrl}
           download
-          className="p-1.5 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
+          className="p-1.5 rounded-full hover:bg-white/10 text-stone-300 hover:text-white transition-colors shrink-0"
           title="Download PDF"
           aria-label="Download PDF"
         >
           <Download className="w-3.5 h-3.5" />
         </a>
 
-        <a
-          href={activeUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="p-1.5 rounded-full hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
-          title="Open raw PDF"
-          aria-label="Open raw PDF"
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className="p-1.5 rounded-full hover:bg-white/10 text-stone-300 hover:text-white transition-colors shrink-0"
+          title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+          aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
         >
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
+          {isFullscreen ? (
+            <Minimize2 className="w-3.5 h-3.5" />
+          ) : (
+            <Maximize2 className="w-3.5 h-3.5" />
+          )}
+        </button>
 
         <button
           type="button"
           onClick={onClose}
-          className="p-1.5 rounded-full hover:bg-white/15 text-slate-300 hover:text-white transition-colors"
+          className="p-1.5 rounded-full hover:bg-white/15 text-stone-300 hover:text-white transition-colors shrink-0"
           aria-label="Close document preview"
           title="Close (Esc)"
         >
@@ -387,26 +489,26 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
         </button>
       </div>
 
-      {/* Borderless Multi-Page Canvas Scroll Area */}
+      {/* Seamless Multi-Page Canvas Area (touch-action: pan-x pan-y disables blurry browser pinch zoom!) */}
       <div
         ref={scrollBoxRef}
+        style={{ touchAction: 'pan-x pan-y' }}
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="w-full max-w-[940px] flex-1 overflow-y-scroll overflow-x-auto rounded-lg px-1 sm:px-2 pb-8"
+        className="w-full max-w-[920px] flex-1 overflow-y-scroll overflow-x-auto rounded-md px-0.5 sm:px-2 pb-6"
       >
         {loading && (
-          <div className="mx-auto mt-16 max-w-xs rounded-2xl bg-[#0F172A]/90 border border-white/15 px-5 py-6 text-center text-white space-y-2.5 shadow-2xl">
-            <Loader2 className="w-6 h-6 animate-spin text-orange-400 mx-auto" />
-            <div className="text-sm font-semibold">Rendering PDF pages...</div>
-            <div className="text-xs text-slate-400 font-mono truncate">{activeLabel}</div>
+          <div className="mx-auto mt-16 max-w-xs rounded-2xl bg-[#1B1917]/95 border border-white/12 px-5 py-6 text-center text-stone-100 space-y-2.5 shadow-2xl">
+            <Loader2 className="w-6 h-6 animate-spin text-emerald-400 mx-auto" />
+            <div className="text-sm font-semibold">Opening {activeLabel}...</div>
           </div>
         )}
 
         {errorMsg && !loading && (
-          <div className="mx-auto mt-16 max-w-sm rounded-2xl bg-[#0F172A]/95 border border-rose-500/35 p-5 text-center text-white space-y-3 shadow-2xl">
+          <div className="mx-auto mt-16 max-w-sm rounded-2xl bg-[#1B1917]/95 border border-rose-500/35 p-5 text-center text-stone-100 space-y-3 shadow-2xl">
             <p className="text-sm font-semibold text-rose-300">Could not render preview inline</p>
-            <p className="text-xs text-slate-300">{errorMsg}</p>
+            <p className="text-xs text-stone-300">{errorMsg}</p>
             <div className="flex items-center justify-center gap-2 pt-1">
               <button
                 type="button"
@@ -418,19 +520,25 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
               </button>
               <a
                 href={activeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-lg bg-orange-500 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5"
+                download
+                className="px-3 py-1.5 rounded-lg bg-emerald-500 text-emerald-950 text-xs font-bold inline-flex items-center gap-1.5"
               >
-                Open PDF
-                <ExternalLink className="w-3.5 h-3.5" />
+                <Download className="w-3.5 h-3.5" />
+                Download PDF
               </a>
             </div>
           </div>
         )}
 
         {pdfDoc && numPages > 0 && !errorMsg && (
-          <div className="space-y-4 sm:space-y-5 py-1">
+          <div
+            style={
+              pinchPreview !== 1
+                ? { transform: `scale(${pinchPreview})`, transformOrigin: 'top center' }
+                : undefined
+            }
+            className="min-w-full w-fit mx-auto space-y-3 sm:space-y-4 py-0.5 transition-transform duration-75"
+          >
             {Array.from({ length: numPages }, (_, i) => i + 1).map((pageNum) => (
               <PdfPageCanvas
                 key={`${activeUrl}-${pageNum}`}
