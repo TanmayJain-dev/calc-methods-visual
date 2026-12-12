@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type * as PdfJsTypes from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
   CheckCircle2,
@@ -25,6 +25,12 @@ export interface ActivePdfDocument {
 interface BorderlessPdfViewerProps {
   doc: ActivePdfDocument | null;
   onClose: () => void;
+}
+
+interface PinchTransform {
+  tx: number;
+  ty: number;
+  scale: number;
 }
 
 interface PdfPageCanvasProps {
@@ -93,8 +99,6 @@ function PdfPageCanvas({
 
         const baseViewport = page.getViewport({ scale: 1 });
         const cssScale = targetWidth / baseViewport.width;
-        // High minimum supersampling (2.25x..3.25x) so zoomed text/math stays razor sharp,
-        // while staying safely below WebKit's ~12M px canvas memory cap.
         const targetDpr = Math.min(Math.max(window.devicePixelRatio || 1, 2.25), 3.25);
         const cssW = Math.floor(targetWidth);
         const cssH = Math.floor(targetWidth / (baseViewport.width / baseViewport.height));
@@ -102,24 +106,31 @@ function PdfPageCanvas({
         const effDpr = Math.max(1, Math.min(targetDpr, maxAreaScale));
 
         const viewport = page.getViewport({ scale: cssScale * effDpr });
-        const canvas = canvasRef.current;
-        if (!canvas || cancelled) return;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${cssW}px`;
-        canvas.style.height = `${cssH}px`;
+        // Render into an offscreen buffer first so zooming never blanks the visible page mid-draw
+        const buffer = document.createElement('canvas');
+        buffer.width = Math.floor(viewport.width);
+        buffer.height = Math.floor(viewport.height);
+        const bufCtx = buffer.getContext('2d');
+        if (!bufCtx || cancelled) return;
 
         renderTask = page.render({
-          canvasContext: ctx,
+          canvasContext: bufCtx,
           viewport,
         });
         await renderTask.promise;
-        if (!cancelled) setRendered(true);
+        if (cancelled) return;
+
+        const displayCanvas = canvasRef.current;
+        if (!displayCanvas) return;
+        displayCanvas.width = buffer.width;
+        displayCanvas.height = buffer.height;
+        const dCtx = displayCanvas.getContext('2d');
+        if (dCtx) {
+          dCtx.drawImage(buffer, 0, 0);
+        }
+        setRendered(true);
       } catch {
-        // Cancelled on resize/pinch/switch
+        // Cancelled cleanly on pinch/zoom/switch
       }
     }
 
@@ -137,7 +148,7 @@ function PdfPageCanvas({
       ref={hostRef}
       data-page={pageNumber}
       data-rendered={rendered ? 'true' : 'false'}
-      style={{ width: `${Math.floor(targetWidth)}px`, minHeight: `${expectedHeight}px` }}
+      style={{ width: `${Math.floor(targetWidth)}px`, height: `${expectedHeight}px` }}
       className="relative mx-auto rounded-[4px] sm:rounded-md bg-white shadow-[0_14px_40px_rgba(0,0,0,0.5)] overflow-hidden"
     >
       {!rendered && (
@@ -145,15 +156,16 @@ function PdfPageCanvas({
           Page {pageNumber}
         </div>
       )}
-      <canvas ref={canvasRef} className="block bg-white" />
+      <canvas ref={canvasRef} className="block w-full h-full bg-white" />
     </div>
   );
 }
 
 /**
  * Seamless fullscreen-ready PDF viewer:
- * - Slim single-line neutral obsidian floating bar (green Answers, crisp paper Question Paper).
- * - True vector pinch-to-zoom on phones + double-tap reset/zoom (re-rasterizes via PDF.js instead of blurry scaling).
+ * - Slim single-line obsidian bar (green Answers, crisp ivory Paper button).
+ * - Google-Drive-style focal-point pinch-to-zoom & double-tap zoom (keeps the exact
+ *   formula under your fingers locked in place while PDF.js re-rasterizes cleanly).
  */
 export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) {
   const [showingAnswers, setShowingAnswers] = useState(false);
@@ -162,7 +174,7 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
   const [pageRatio, setPageRatio] = useState(1 / 1.414);
   const [currentPage, setCurrentPage] = useState(1);
   const [zoom, setZoom] = useState(1);
-  const [pinchPreview, setPinchPreview] = useState(1);
+  const [pinchTransform, setPinchTransform] = useState<PinchTransform | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -174,6 +186,7 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
   );
 
   const scrollBoxRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollRef = useRef<{ left: number; top: number } | null>(null);
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
   const lastTapRef = useRef(0);
@@ -182,7 +195,8 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     if (!doc) return;
     setShowingAnswers(doc.initialMode === 'answers' && Boolean(doc.answersUrl));
     setZoom(1);
-    setPinchPreview(1);
+    setPinchTransform(null);
+    pendingScrollRef.current = null;
     setCurrentPage(1);
     setIsFullscreen(Boolean(document.fullscreenElement));
 
@@ -223,7 +237,39 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     return () => ro.disconnect();
   }, [doc]);
 
-  // True two-finger pinch-to-zoom + double-tap toggle + trackpad Ctrl-pinch
+  // Apply focal-point scroll adjustment synchronously right as resized pages commit
+  useLayoutEffect(() => {
+    const el = scrollBoxRef.current;
+    if (!el || !pendingScrollRef.current) return;
+    const { left, top } = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+    el.scrollLeft = Math.max(0, left);
+    el.scrollTop = Math.max(0, top);
+  }, [zoom]);
+
+  const zoomAtFocalPoint = useCallback(
+    (nextZoomRaw: number, clientX: number, clientY: number) => {
+      const el = scrollBoxRef.current;
+      if (!el) return;
+      const oldZoom = zoomRef.current;
+      const nextZoom = Math.min(3.0, Math.max(1.0, +nextZoomRaw.toFixed(2)));
+      if (Math.abs(nextZoom - oldZoom) < 0.01) return;
+
+      const rect = el.getBoundingClientRect();
+      const relX = clientX - rect.left;
+      const relY = clientY - rect.top;
+      const ratio = nextZoom / oldZoom;
+
+      pendingScrollRef.current = {
+        left: (el.scrollLeft + relX) * ratio - relX,
+        top: (el.scrollTop + relY) * ratio - relY,
+      };
+      setZoom(nextZoom);
+    },
+    []
+  );
+
+  // Focal-locked 2-finger pinch + double-tap + trackpad Ctrl-pinch
   useEffect(() => {
     const el = scrollBoxRef.current;
     if (!el || !doc) return;
@@ -231,16 +277,31 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     let pinching = false;
     let startDist = 0;
     let startZoom = 1;
+    let contentX = 0;
+    let contentY = 0;
+    let lastRelX = 0;
+    let lastRelY = 0;
     let liveFactor = 1;
 
-    const getDist = (t1: Touch, t2: Touch) =>
-      Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const getMidAndDist = (t1: Touch, t2: Touch) => {
+      const rect = el.getBoundingClientRect();
+      return {
+        relX: (t1.clientX + t2.clientX) / 2 - rect.left,
+        relY: (t1.clientY + t2.clientY) / 2 - rect.top,
+        dist: Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY),
+      };
+    };
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
+        const { relX, relY, dist } = getMidAndDist(e.touches[0], e.touches[1]);
         pinching = true;
-        startDist = Math.max(10, getDist(e.touches[0], e.touches[1]));
+        startDist = Math.max(10, dist);
         startZoom = zoomRef.current;
+        contentX = el.scrollLeft + relX;
+        contentY = el.scrollTop + relY;
+        lastRelX = relX;
+        lastRelY = relY;
         liveFactor = 1;
       }
     };
@@ -248,10 +309,18 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     const onTouchMove = (e: TouchEvent) => {
       if (pinching && e.touches.length === 2) {
         e.preventDefault();
-        const dist = getDist(e.touches[0], e.touches[1]);
+        const { relX, relY, dist } = getMidAndDist(e.touches[0], e.touches[1]);
         const clampedNext = Math.min(3.0, Math.max(1.0, startZoom * (dist / startDist)));
-        liveFactor = clampedNext / startZoom;
-        setPinchPreview(liveFactor);
+        const s = clampedNext / startZoom;
+        liveFactor = s;
+        lastRelX = relX;
+        lastRelY = relY;
+
+        setPinchTransform({
+          tx: el.scrollLeft + relX - contentX * s,
+          ty: el.scrollTop + relY - contentY * s,
+          scale: s,
+        });
       }
     };
 
@@ -259,15 +328,22 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
       if (pinching && e.touches.length < 2) {
         pinching = false;
         const committed = Math.min(3.0, Math.max(1.0, +(startZoom * liveFactor).toFixed(2)));
-        setPinchPreview(1);
+        const ratio = committed / startZoom;
+        pendingScrollRef.current = {
+          left: contentX * ratio - lastRelX,
+          top: contentY * ratio - lastRelY,
+        };
+        setPinchTransform(null);
         setZoom(committed);
         return;
       }
 
       if (e.touches.length === 0 && e.changedTouches.length === 1) {
+        const touch = e.changedTouches[0];
         const now = Date.now();
         if (now - lastTapRef.current < 270) {
-          setZoom((z) => (z > 1.15 ? 1 : 1.75));
+          const targetZoom = zoomRef.current > 1.15 ? 1 : 1.85;
+          zoomAtFocalPoint(targetZoom, touch.clientX, touch.clientY);
           lastTapRef.current = 0;
         } else {
           lastTapRef.current = now;
@@ -278,10 +354,8 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        setZoom((z) => {
-          const factor = e.deltaY < 0 ? 1.1 : 0.9;
-          return Math.min(3.0, Math.max(1.0, +(z * factor).toFixed(2)));
-        });
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        zoomAtFocalPoint(zoomRef.current * factor, e.clientX, e.clientY);
       }
     };
 
@@ -298,7 +372,7 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
       el.removeEventListener('touchcancel', onTouchEnd);
       el.removeEventListener('wheel', onWheel);
     };
-  }, [doc]);
+  }, [doc, zoomAtFocalPoint]);
 
   const activeUrl =
     doc && showingAnswers && doc.answersUrl ? doc.answersUrl : doc?.pdfUrl || '';
@@ -320,8 +394,10 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     setNumPages(0);
     setCurrentPage(1);
     setZoom(1);
-    setPinchPreview(1);
+    setPinchTransform(null);
+    pendingScrollRef.current = null;
     if (scrollBoxRef.current) {
+      scrollBoxRef.current.scrollLeft = 0;
       scrollBoxRef.current.scrollTop = 0;
     }
 
@@ -401,7 +477,6 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     >
       {/* Slim Single-Line Warm Obsidian Floating Bar */}
       <div className="mb-1.5 sm:mb-2.5 w-full max-w-[900px] h-10 flex flex-nowrap items-center gap-1.5 sm:gap-2.5 rounded-full bg-[#1B1917]/92 border border-white/12 px-2.5 sm:px-3.5 shadow-[0_8px_30px_rgba(0,0,0,0.55)] text-stone-100 shrink-0">
-        {/* Title */}
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <FileText className="w-3.5 h-3.5 text-orange-400 shrink-0" />
           <span className="text-xs sm:text-[13px] font-medium truncate">
@@ -409,7 +484,6 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
           </span>
         </div>
 
-        {/* Compact Page Pill (and optional tap-to-reset zoom pill when zoomed in) */}
         {numPages > 0 && (
           <span className="text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full bg-white/8 text-stone-300 shrink-0">
             {currentPage}/{numPages}
@@ -419,7 +493,10 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
         {zoom > 1.04 && (
           <button
             type="button"
-            onClick={() => setZoom(1)}
+            onClick={() => {
+              pendingScrollRef.current = { left: 0, top: (scrollBoxRef.current?.scrollTop || 0) / zoom };
+              setZoom(1);
+            }}
             className="text-[10.5px] font-mono font-semibold tabular-nums px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-200 hover:bg-amber-400/25 transition-colors shrink-0"
             title="Reset zoom to fit width"
           >
@@ -427,7 +504,6 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
           </button>
         )}
 
-        {/* Green Answers / Paper Ivory Question Paper Toggle */}
         {doc.answersUrl && (
           <button
             type="button"
@@ -453,7 +529,6 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
           </button>
         )}
 
-        {/* Download, Fullscreen & Close */}
         <a
           href={activeUrl}
           download
@@ -489,7 +564,7 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
         </button>
       </div>
 
-      {/* Seamless Multi-Page Canvas Area (touch-action: pan-x pan-y disables blurry browser pinch zoom!) */}
+      {/* Multi-Page Vector Canvas Area */}
       <div
         ref={scrollBoxRef}
         style={{ touchAction: 'pan-x pan-y' }}
@@ -533,11 +608,14 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
         {pdfDoc && numPages > 0 && !errorMsg && (
           <div
             style={
-              pinchPreview !== 1
-                ? { transform: `scale(${pinchPreview})`, transformOrigin: 'top center' }
+              pinchTransform
+                ? {
+                    transform: `translate3d(${pinchTransform.tx}px, ${pinchTransform.ty}px, 0) scale(${pinchTransform.scale})`,
+                    transformOrigin: '0 0',
+                  }
                 : undefined
             }
-            className="min-w-full w-fit mx-auto space-y-3 sm:space-y-4 py-0.5 transition-transform duration-75"
+            className="min-w-full w-fit mx-auto space-y-3 sm:space-y-4 py-0.5"
           >
             {Array.from({ length: numPages }, (_, i) => i + 1).map((pageNum) => (
               <PdfPageCanvas
