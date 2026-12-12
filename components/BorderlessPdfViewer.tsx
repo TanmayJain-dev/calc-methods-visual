@@ -129,6 +129,8 @@ function PdfPageCanvas({
   return (
     <div
       ref={hostRef}
+      data-page={pageNumber}
+      data-rendered={rendered ? 'true' : 'false'}
       style={{ width: `${Math.floor(targetWidth)}px`, minHeight: `${expectedHeight}px` }}
       className="relative mx-auto rounded-md bg-white shadow-[0_12px_36px_rgba(0,0,0,0.45)] overflow-hidden"
     >
@@ -157,7 +159,11 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [viewportWidth, setViewportWidth] = useState(840);
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== 'undefined'
+      ? Math.min(Math.max(260, window.innerWidth - (window.innerWidth < 640 ? 32 : 80)), 880)
+      : 840
+  );
 
   const scrollBoxRef = useRef<HTMLDivElement | null>(null);
 
@@ -188,7 +194,8 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
     const measure = () => {
       const pad = window.innerWidth < 640 ? 16 : 32;
       const available = Math.max(260, el.clientWidth - pad);
-      setViewportWidth(Math.min(available, 880));
+      const next = Math.min(available, 880);
+      setViewportWidth((prev) => (Math.abs(prev - next) >= 16 ? next : prev));
     };
 
     measure();
@@ -386,7 +393,7 @@ export function BorderlessPdfViewer({ doc, onClose }: BorderlessPdfViewerProps) 
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="w-full max-w-[940px] flex-1 overflow-auto rounded-lg px-1 sm:px-2 pb-8"
+        className="w-full max-w-[940px] flex-1 overflow-y-scroll overflow-x-auto rounded-lg px-1 sm:px-2 pb-8"
       >
         {loading && (
           <div className="mx-auto mt-16 max-w-xs rounded-2xl bg-[#0F172A]/90 border border-white/15 px-5 py-6 text-center text-white space-y-2.5 shadow-2xl">
