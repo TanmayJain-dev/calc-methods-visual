@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpenText, CheckCircle2, Clock3, FileCheck2, FileText, Flame, Target } from 'lucide-react';
 import { TOPICS, type WorkedProblem } from '../lib/methodsData';
-import { TOPIC_GUIDES } from '../lib/topicGuides';
+import { TOPIC_GUIDES, type VideoResource } from '../lib/topicGuides';
 import { TOPIC_BREAKDOWNS } from '../lib/topicBreakdowns';
 import { END_TERM_PAPERS, END_TERM_QUESTIONS, MARATHON_STAGES, type EndTermQuestion, type MarathonStage } from '../lib/examMarathonData';
 import type { ActivePdfDocument } from './BorderlessPdfViewer';
@@ -31,6 +31,82 @@ const TWO_DAY_PLAN = [
   { time: 'Day 2 · First half', title: 'Solve systems and understand change', detail: 'Consistency, pivoting, LU/Cholesky, Power Method, Picard, Euler, Taylor and RK4.' },
   { time: 'Day 2 · Second half', title: 'Exam execution', detail: 'Predictor–corrector, PDE grids, revise definitions, then attempt a full paper and audit mistakes.' },
 ];
+
+const FALLBACK_EXAM_GUIDES: Record<string, {
+  definition: string;
+  formulaSummary: string;
+  examSteps: string[];
+  videos: VideoResource[];
+}> = {
+  bisection: {
+    definition: 'The Bisection Method is a bracketing method for finding a root of f(x)=0. If f is continuous on [a,b] and f(a)f(b)<0, at least one root lies in the interval. The interval is repeatedly halved while retaining the half in which the sign changes.',
+    formulaSummary: 'Midpoint c=(a+b)/2. Retain [a,c] when f(a)f(c)<0; otherwise retain [c,b].',
+    examSteps: [
+      'Write f(x) and choose a and b such that f(a) and f(b) have opposite signs. State that continuity and the Intermediate Value Theorem guarantee a root in [a,b].',
+      'Calculate the midpoint c=(a+b)/2 and evaluate f(c).',
+      'Compare signs. Keep the half-interval that still has opposite endpoint signs; discard the other half.',
+      'Repeat in a table with columns Iteration, a, b, c and f(c), rounding consistently.',
+      'Stop at the requested tolerance or decimal accuracy. State the root estimate and the final interval/error bound.'
+    ],
+    videos: [{
+      title: 'Bisection Method — short solved numerical problems',
+      channel: 'YouTube Search',
+      tag: 'Optional exam revision',
+      searchUrl: 'https://www.youtube.com/results?search_query=bisection+method+numerical+methods+short+solved+problems'
+    }]
+  },
+  secant: {
+    definition: 'The Secant Method is an open iterative method for solving f(x)=0. It uses the straight line through two previous approximations to estimate the next root and does not require the derivative f′(x).',
+    formulaSummary: 'xₙ₊₁=xₙ−f(xₙ)(xₙ−xₙ₋₁)/[f(xₙ)−f(xₙ₋₁)].',
+    examSteps: [
+      'Define f(x)=0 and write the two given starting approximations x₀ and x₁.',
+      'Calculate f(x₀) and f(x₁), then write the Secant iteration formula before substituting.',
+      'Compute x₂, then update the pair of consecutive approximations and repeat.',
+      'Show a table of n, xₙ and f(xₙ). Keep enough digits during intermediate calculations.',
+      'Stop when successive approximations agree to the required decimal places (or meet the stated tolerance), then report the root.'
+    ],
+    videos: [{
+      title: 'Secant Method — short iteration walkthrough',
+      channel: 'YouTube Search',
+      tag: 'Optional exam revision',
+      searchUrl: 'https://www.youtube.com/results?search_query=secant+method+numerical+methods+short+solved+example'
+    }]
+  },
+  romberg: {
+    definition: 'Romberg Integration improves the composite Trapezoidal rule by applying Richardson extrapolation to estimates computed with successively halved step sizes. It cancels the leading even-power error terms to obtain a more accurate integral estimate.',
+    formulaSummary: 'R(k,0)=T(h/2ᵏ); R(k,j)=R(k,j−1)+[R(k,j−1)−R(k−1,j−1)]/(4ʲ−1).',
+    examSteps: [
+      'Calculate the composite Trapezoidal estimates for h, h/2 and h/4 (or the step sizes given in the question).',
+      'Place these estimates in the first column of a triangular Romberg table.',
+      'Apply Richardson extrapolation successively using denominator 4ʲ−1 for column j.',
+      'Show the table neatly and retain guard digits until the final entry.',
+      'Take the most refined available diagonal entry as the improved estimate; compare with the exact value only when it is known or requested.'
+    ],
+    videos: [{
+      title: 'Romberg Integration — short triangular-table example',
+      channel: 'YouTube Search',
+      tag: 'Optional exam revision',
+      searchUrl: 'https://www.youtube.com/results?search_query=romberg+integration+numerical+methods+short+solved+example'
+    }]
+  },
+  splines: {
+    definition: 'A spline is a piecewise polynomial function defined over adjacent subintervals. Its pieces interpolate the given data and satisfy specified continuity conditions at the common knots. A natural cubic spline has continuous first and second derivatives and zero second derivative at both endpoints.',
+    formulaSummary: 'For a linear spline on [xᵢ,xᵢ₊₁], Sᵢ(x)=yᵢ+(yᵢ₊₁−yᵢ)(x−xᵢ)/(xᵢ₊₁−xᵢ).',
+    examSteps: [
+      'Arrange the given knots in increasing order and identify the interval containing the required x.',
+      'For a linear spline, calculate the slope between the two surrounding data points and write the line segment.',
+      'For a cubic spline, write one cubic polynomial on each interval and impose interpolation at every knot.',
+      'Apply continuity of S, S′ and S″ at each interior knot; use the stated boundary conditions (natural spline: S″ at both endpoints is zero).',
+      'Substitute the required x in the correct interval and verify that adjacent pieces meet at their common knot.'
+    ],
+    videos: [{
+      title: 'Spline Interpolation — linear and cubic examples',
+      channel: 'YouTube Search',
+      tag: 'Optional exam revision',
+      searchUrl: 'https://www.youtube.com/results?search_query=spline+interpolation+linear+cubic+numerical+methods+short+example'
+    }]
+  }
+};
 
 function sourceLabel(marks: string) {
   if (/(end[- ]?term|mid[- ]?term|class test|pyq)/i.test(marks)) {
@@ -77,6 +153,11 @@ function TopicLesson({ topicId }: { topicId: string }) {
   const topic = TOPICS.find((item) => item.id === topicId);
   const guide = TOPIC_GUIDES[topicId];
   const breakdown = TOPIC_BREAKDOWNS[topicId];
+  const fallback = FALLBACK_EXAM_GUIDES[topicId];
+  const examSteps = guide?.examSteps?.length
+    ? guide.examSteps
+    : (breakdown?.whatToWrite?.length ? breakdown.whatToWrite : (fallback?.examSteps ?? []));
+  const videos = guide?.videos?.length ? guide.videos : (fallback?.videos ?? []);
   const examples = useMemo(() => [...(topic?.workedProblems ?? []), ...(guide?.extraPyqs ?? [])], [topic, guide]);
 
   if (!topic) return null;
@@ -99,11 +180,11 @@ function TopicLesson({ topicId }: { topicId: string }) {
           {topic.summary && <p className="text-sm leading-relaxed text-[var(--ink-secondary)]"><RichMathText text={topic.summary} /></p>}
         </section>
 
-        {breakdown && (
+        {(breakdown || fallback) && (
           <section className="rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-main)] p-4 space-y-2.5">
             <div className="text-[10px] font-mono font-bold tracking-wider uppercase text-[var(--converged)]">Definition to write in the exam</div>
-            <p className="text-sm leading-relaxed text-[var(--ink-primary)]"><RichMathText text={breakdown.examDefinition} /></p>
-            {breakdown.formulaSummary && <p className="text-xs leading-relaxed text-[var(--ink-muted)]"><RichMathText text={breakdown.formulaSummary} /></p>}
+            <p className="text-sm leading-relaxed text-[var(--ink-primary)]"><RichMathText text={breakdown?.examDefinition ?? fallback?.definition ?? ''} /></p>
+            {(breakdown?.formulaSummary || fallback?.formulaSummary) && <p className="text-xs leading-relaxed text-[var(--ink-muted)]"><RichMathText text={breakdown?.formulaSummary ?? fallback?.formulaSummary ?? ''} /></p>}
           </section>
         )}
 
@@ -114,9 +195,7 @@ function TopicLesson({ topicId }: { topicId: string }) {
           </section>
         )}
 
-        {(guide?.examSteps?.length || breakdown?.whatToWrite?.length) ? (
-          <ExamSolverTable recallCard={topic.recallCard} examSteps={guide?.examSteps?.length ? guide.examSteps : (breakdown?.whatToWrite ?? [])} />
-        ) : null}
+        {examSteps.length > 0 ? <ExamSolverTable recallCard={topic.recallCard} examSteps={examSteps} /> : null}
 
         {breakdown?.theoryBullets?.map((group, i) => (
           <section key={i} className="space-y-2">
@@ -148,10 +227,10 @@ function TopicLesson({ topicId }: { topicId: string }) {
           </section>
         )}
 
-        {guide?.videos?.length ? (
+        {videos.length > 0 ? (
           <section className="space-y-2">
             <div className="text-[10px] font-mono font-bold tracking-wider uppercase text-[var(--ink-muted)]">Optional video help</div>
-            <VideoLectureCard videos={guide.videos} topicTitle={topic.title} />
+            <VideoLectureCard videos={videos} topicTitle={topic.title} />
           </section>
         ) : null}
       </div>
