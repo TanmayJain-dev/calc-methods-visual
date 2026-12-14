@@ -225,6 +225,14 @@ export default function LandingPage() {
                   >
                     Mock Exams
                   </Link>
+                  <span aria-hidden="true">&middot;</span>
+                  <Link
+                    href="/studio?tab=marathon"
+                    onClick={(e) => handleEnterApp(e, '/studio?tab=marathon')}
+                    className="font-semibold text-[var(--accent)] hover:underline transition-colors"
+                  >
+                    Exam Marathon
+                  </Link>
                 </div>
               </div>
             </div>
