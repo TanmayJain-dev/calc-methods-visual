@@ -28,6 +28,7 @@ import { SiteFooter } from '../../components/SiteFooter';
 import { IpuArchiveView } from '../../components/IpuArchiveView';
 import { ExamMarathon } from '../../components/ExamMarathon';
 import { BorderlessPdfViewer, ActivePdfDocument } from '../../components/BorderlessPdfViewer';
+import { AheadPromoWidget } from '../../components/AheadPromoWidget';
 import { CalcMethodsLogo } from '../../components/CalcMethodsLogo';
 import {
   BookOpen,
@@ -572,7 +573,7 @@ function StudioWorkspace() {
                     </h2>
                   </div>
 
-                  {/* Compact Top Prev / Next Controls */}
+                  {/* Compact Top Prev / Next Controls (desktop: offset left of larger hanging Ahead bubble) */}
                   <div className="hidden lg:flex items-center gap-1.5 shrink-0 pt-0.5 lg:mr-16">
                     <button
                       type="button"
@@ -858,6 +859,9 @@ function StudioWorkspace() {
           </button>
         </div>
       )}
+
+      {/* AheadOfficial Hanging Balloon / Coupon Popover */}
+      <AheadPromoWidget />
 
       {/* Borderless Google-Drive-style In-Tab PDF Viewer */}
       <BorderlessPdfViewer doc={activePdf} onClose={handleClosePdf} />
