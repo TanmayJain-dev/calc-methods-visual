@@ -9,7 +9,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/stats', '/api/'],
+        disallow: ['/api/'],
       },
     ],
     sitemap: 'https://calcmethods.vercel.app/sitemap.xml',

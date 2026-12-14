@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import {
   Geist,
   Geist_Mono,
@@ -203,6 +204,7 @@ export default function RootLayout({
         {children}
         <Analytics />
         {GA_MEASUREMENT_ID ? <GoogleAnalytics gaId={GA_MEASUREMENT_ID} /> : null}
+        <Script src="https://tjstats.vercel.app/sdk.js" data-site="calcmethods" strategy="afterInteractive" />
       </body>
     </html>
   );

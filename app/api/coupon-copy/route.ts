@@ -40,6 +40,20 @@ export async function POST(req: NextRequest) {
       userAgent,
     });
 
+    fetch('https://tjstats.vercel.app/api/ingest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8', 'user-agent': userAgent },
+      body: JSON.stringify({
+        site: 'calcmethods',
+        type: 'coupon',
+        label: code,
+        detail: `${source}${result.recorded ? '' : ' (repeat)'}`,
+        path: '/',
+        sessionId: visitorId.slice(0, 12),
+      }),
+      signal: AbortSignal.timeout(1500),
+    }).catch(() => {});
+
     const res = NextResponse.json({ ok: true, ...result });
     if (!existingVid) {
       res.cookies.set(VISITOR_COOKIE, visitorId, {
