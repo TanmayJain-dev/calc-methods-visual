@@ -139,6 +139,7 @@ function StudioWorkspace() {
       setActiveTopicId(topicQuery);
     }
     const tabQuery = searchParams.get('tab');
+    const hash = typeof window !== 'undefined' ? window.location.hash : '';
     if (
       tabQuery === 'methods' ||
       tabQuery === 'pyqs' ||
@@ -147,6 +148,8 @@ function StudioWorkspace() {
       tabQuery === 'marathon'
     ) {
       setActiveTab(tabQuery);
+    } else if (hash.startsWith('#marathon')) {
+      setActiveTab('marathon');
     }
 
     notifyRouteReady();
