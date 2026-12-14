@@ -26,6 +26,7 @@ import { GuidedTourModal } from '../../components/GuidedTourModal';
 import { VideoLectureCard } from '../../components/VideoLectureCard';
 import { SiteFooter } from '../../components/SiteFooter';
 import { IpuArchiveView } from '../../components/IpuArchiveView';
+import { ExamMarathon } from '../../components/ExamMarathon';
 import { BorderlessPdfViewer, ActivePdfDocument } from '../../components/BorderlessPdfViewer';
 import { CalcMethodsLogo } from '../../components/CalcMethodsLogo';
 import {
@@ -35,6 +36,7 @@ import {
   ClipboardList,
   Compass,
   FileText,
+  Flame,
   FolderOpen,
   GraduationCap,
   HelpCircle,
@@ -47,7 +49,7 @@ import {
 } from 'lucide-react';
 
 
-type StudioTab = 'methods' | 'pyqs' | 'notes' | 'mock';
+type StudioTab = 'methods' | 'pyqs' | 'notes' | 'mock' | 'marathon';
 
 /** Keeps the core workspace open while optionally collapsing secondary sections on mobile. */
 function LearningSection({
@@ -141,7 +143,8 @@ function StudioWorkspace() {
       tabQuery === 'methods' ||
       tabQuery === 'pyqs' ||
       tabQuery === 'notes' ||
-      tabQuery === 'mock'
+      tabQuery === 'mock' ||
+      tabQuery === 'marathon'
     ) {
       setActiveTab(tabQuery);
     }
@@ -320,6 +323,18 @@ function StudioWorkspace() {
               <GraduationCap className="w-3.5 h-3.5" />
               Practice Exam
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('marathon')}
+              className={`px-2 lg:px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                activeTab === 'marathon'
+                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Flame className="w-3.5 h-3.5" />
+              Exam Marathon
+            </button>
           </nav>
 
           {/* Right Controls: Developer LinkedIn Link + ? + Sun/Moon */}
@@ -371,7 +386,7 @@ function StudioWorkspace() {
         </div>
 
         {/* Compact Tab Switcher below header up to 1024px */}
-        <div className="lg:hidden grid grid-cols-4 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[11px] sm:text-xs font-semibold">
+        <div className="lg:hidden grid grid-cols-5 border-t border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[11px] sm:text-xs font-semibold">
           <button
             type="button"
             onClick={() => setActiveTab('methods')}
@@ -415,6 +430,17 @@ function StudioWorkspace() {
             }`}
           >
             Mock
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('marathon')}
+            className={`py-2 text-center truncate px-1 ${
+              activeTab === 'marathon'
+                ? 'text-[var(--accent)] border-b-2 border-[var(--accent)]'
+                : 'text-[var(--ink-secondary)]'
+            }`}
+          >
+            Marathon
           </button>
         </div>
       </header>
@@ -787,6 +813,7 @@ function StudioWorkspace() {
           )}
 
           {activeTab === 'mock' && <MockExamSimulator />}
+          {activeTab === 'marathon' && <ExamMarathon onOpenPdf={handleOpenPdf} />}
         </main>
       </div>
 
