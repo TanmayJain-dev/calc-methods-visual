@@ -251,19 +251,34 @@ function EndTermQuestionCard({ question, onOpenPdf }: { question: EndTermQuestio
         <span className="text-xs text-[var(--ink-muted)]">{question.marks} marks · {question.kind}</span>
       </div>
       <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">{question.prompt}</p>
-      <button
-        type="button"
-        onClick={() => onOpenPdf({
-          title: paper.title + ' · ' + question.qno + ' solved answer',
-          subtitle: 'Official CalcMethods exam-ready answer key',
-          pdfUrl: paper.questionUrl,
-          answersUrl: paper.answersUrl,
-          initialMode: 'answers',
-        })}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] hover:underline"
-      >
-        <FileCheck2 className="w-3.5 h-3.5" /> Open worked answer in viewer
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => onOpenPdf({
+            title: paper.title + ' · ' + question.qno + ' original question',
+            subtitle: 'Original university question paper',
+            pdfUrl: paper.questionUrl,
+            answersUrl: paper.answersUrl,
+            initialMode: 'paper',
+          })}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--accent)] hover:underline"
+        >
+          <FileText className="w-3.5 h-3.5" /> Open original question
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenPdf({
+            title: paper.title + ' · ' + question.qno + ' solved answer',
+            subtitle: 'Official CalcMethods exam-ready answer key',
+            pdfUrl: paper.questionUrl,
+            answersUrl: paper.answersUrl,
+            initialMode: 'answers',
+          })}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] hover:underline"
+        >
+          <FileCheck2 className="w-3.5 h-3.5" /> Open worked answer in viewer
+        </button>
+      </div>
     </article>
   );
 }
