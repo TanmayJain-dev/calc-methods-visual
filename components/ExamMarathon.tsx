@@ -13,6 +13,7 @@ import {
   FileCheck2,
   FileText,
   Flame,
+  Layers,
   ListChecks,
   PlayCircle,
   Sparkles,
@@ -33,6 +34,8 @@ import type { ActivePdfDocument } from './BorderlessPdfViewer';
 import { MathView } from './MathView';
 import { RichMathText } from './RichMathText';
 import { VideoLectureCard } from './VideoLectureCard';
+import { UnitQuestionBank } from './UnitQuestionBank';
+import { ALL_QUESTION_BANK_ITEMS } from '../lib/questionBankData';
 
 interface ExamMarathonProps {
   onOpenPdf: (doc: ActivePdfDocument) => void;
@@ -518,7 +521,7 @@ function StageContent({
 
 export function ExamMarathon({ onOpenPdf }: ExamMarathonProps) {
   const [activeStageId, setActiveStageId] = useState<MarathonStageId>('reliability');
-  const [viewAllNotes, setViewAllNotes] = useState(false);
+  const [marathonMode, setMarathonMode] = useState<'stages' | 'notes' | 'bank'>('stages');
   const [showSprintPlan, setShowSprintPlan] = useState(false);
   const [plan, setPlan] = useState<'one' | 'two'>('two');
   const [completed, setCompleted] = useState<string[]>([]);
@@ -600,18 +603,44 @@ export function ExamMarathon({ onOpenPdf }: ExamMarathonProps) {
               <Clock3 className="w-3.5 h-3.5 text-[var(--accent)]" />
               {showSprintPlan ? 'Hide' : '1–2 Day'} Schedule
             </button>
-            <button
-              type="button"
-              onClick={() => setViewAllNotes((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
-                viewAllNotes
-                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                  : 'border border-[var(--border-main)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:border-[var(--accent)]'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              {viewAllNotes ? 'Stage-by-Stage View' : 'All 9 Stages (Notes Mode)'}
-            </button>
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] p-1">
+              <button
+                type="button"
+                onClick={() => setMarathonMode('stages')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  marathonMode === 'stages'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5" />
+                Stage-by-Stage
+              </button>
+              <button
+                type="button"
+                onClick={() => setMarathonMode('notes')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  marathonMode === 'notes'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                All 9 Stages (Notes)
+              </button>
+              <button
+                type="button"
+                onClick={() => setMarathonMode('bank')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  marathonMode === 'bank'
+                    ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                Unit Question Bank ({ALL_QUESTION_BANK_ITEMS.length} Qs)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -676,7 +705,7 @@ export function ExamMarathon({ onOpenPdf }: ExamMarathonProps) {
       </section>
 
       {/* 9-Stage Roadmap Pill Navigation */}
-      {!viewAllNotes && (
+      {marathonMode === 'stages' && (
         <nav
           aria-label="Exam Marathon stages"
           className="flex flex-wrap gap-2"
@@ -706,8 +735,10 @@ export function ExamMarathon({ onOpenPdf }: ExamMarathonProps) {
         </nav>
       )}
 
-      {/* Main Content: Single Focused Stage OR Continuous Notes Mode */}
-      {viewAllNotes ? (
+      {/* Main Content: Unit Question Bank, Continuous Notes Mode, OR Single Focused Stage */}
+      {marathonMode === 'bank' ? (
+        <UnitQuestionBank onOpenPdf={onOpenPdf} />
+      ) : marathonMode === 'notes' ? (
         <div className="space-y-10">
           {MARATHON_STAGES.map((stage) => (
             <StageContent
