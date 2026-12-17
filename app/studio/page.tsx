@@ -28,7 +28,6 @@ import { SiteFooter } from '../../components/SiteFooter';
 import { IpuArchiveView } from '../../components/IpuArchiveView';
 import { ExamMarathon } from '../../components/ExamMarathon';
 import { BorderlessPdfViewer, ActivePdfDocument } from '../../components/BorderlessPdfViewer';
-import { AheadPromoWidget } from '../../components/AheadPromoWidget';
 import { CalcMethodsLogo } from '../../components/CalcMethodsLogo';
 import {
   BookOpen,
@@ -859,9 +858,6 @@ function StudioWorkspace() {
           </button>
         </div>
       )}
-
-      {/* AheadOfficial Hanging Balloon / Coupon Popover */}
-      <AheadPromoWidget />
 
       {/* Borderless Google-Drive-style In-Tab PDF Viewer */}
       <BorderlessPdfViewer doc={activePdf} onClose={handleClosePdf} />
