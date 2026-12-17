@@ -10,7 +10,7 @@ import {
   reportUniqueCouponCopy,
 } from '../lib/aheadCoupon';
 
-export function SiteFooter({ className = 'mt-10' }: { className?: string }) {
+export function SiteFooter({ className = 'mt-10', showAheadBranding = true }: { className?: string; showAheadBranding?: boolean }) {
   const [couponCode, setCouponCode] = useState<AheadCoupon | null>(null);
   const [copied, setCopied] = useState(false);
   const aheadCardRef = useRef<HTMLDivElement>(null);
@@ -84,27 +84,35 @@ export function SiteFooter({ className = 'mt-10' }: { className?: string }) {
               href={AHEAD_COURSE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#0B2E96] to-[#1342C6] hover:brightness-110 text-white text-xs font-semibold border border-[#26C6F9]/35 transition-all shrink-0"
-              title="Computational Methods full video course on AheadOfficial"
+              className={showAheadBranding
+                ? "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#0B2E96] to-[#1342C6] hover:brightness-110 text-white text-xs font-semibold border border-[#26C6F9]/35 transition-all shrink-0"
+                : "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] text-white text-xs font-semibold border border-[#7DD3FC]/25 transition-all shrink-0"}
+              title="Computational Methods full video course"
             >
-              <img
-                src="/brand/ahead-icon.svg"
-                alt="Ahead"
-                className="w-4 h-4 rounded-xs shrink-0"
-              />
-              <span>Ahead</span>
+              {showAheadBranding ? (
+                <>
+                  <img
+                    src="/brand/ahead-icon.svg"
+                    alt="Ahead"
+                    className="w-4 h-4 rounded-xs shrink-0"
+                  />
+                  <span>Ahead</span>
+                </>
+              ) : (
+                <span>View course</span>
+              )}
               <ExternalLink className="w-3 h-3 text-[#7DD3FC]" />
             </a>
 
             <div className="flex flex-col text-[11px] leading-tight min-w-[118px]">
-              <span className="text-slate-300 font-medium">Full IPU Courses</span>
+              <span className="text-slate-300 font-medium">{showAheadBranding ? "Full IPU Courses" : "Course discount"}</span>
               <button
                 type="button"
                 onClick={handleCopyOrReveal}
                 title={
                   couponCode
-                    ? `Click to copy Ahead discount code ${couponCode}`
-                    : 'Hover or click to reveal your Ahead discount code'
+                    ? `Click to copy discount code ${couponCode}`
+                    : 'Hover or click to reveal your discount code'
                 }
                 className="inline-flex items-center gap-1 font-mono font-bold text-[#7DD3FC] hover:text-white text-left mt-0.5 cursor-pointer"
               >
