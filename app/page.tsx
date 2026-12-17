@@ -305,7 +305,7 @@ export default function LandingPage() {
         </div>
       </main>
 
-      <SiteFooter className="mt-0" />
+      <SiteFooter className="mt-0" showAheadBranding={false} />
     </div>
   );
 }
