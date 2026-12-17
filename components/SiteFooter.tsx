@@ -1,30 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Copy, ExternalLink } from 'lucide-react';
+import React from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { CalcMethodsLogo } from './CalcMethodsLogo';
-import {
-  AHEAD_COURSE_URL,
-  type AheadCoupon,
-  pickRandomAheadCoupon,
-  reportUniqueCouponCopy,
-} from '../lib/aheadCoupon';
 
-export function SiteFooter({ className = 'mt-10', showAheadBranding = true }: { className?: string; showAheadBranding?: boolean }) {
-  const [couponCode, setCouponCode] = useState<AheadCoupon | null>(null);
-  const [copied, setCopied] = useState(false);
-  const aheadCardRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!couponCode) return;
-    const handleOutside = (e: PointerEvent) => {
-      if (aheadCardRef.current && !aheadCardRef.current.contains(e.target as Node)) {
-        setCouponCode(null);
-        setCopied(false);
-      }
-    };
-    document.addEventListener('pointerdown', handleOutside);
-    return () => document.removeEventListener('pointerdown', handleOutside);
+export function SiteFooter({ className = 'mt-10' }: { className?: string }) {
+  return () => document.removeEventListener('pointerdown', handleOutside);
   }, [couponCode]);
 
   const handleRevealOnHover = () => {
@@ -71,69 +52,7 @@ export function SiteFooter({ className = 'mt-10', showAheadBranding = true }: { 
           </p>
         </div>
 
-        {/* Center/Right: AheadOfficial Partner Strip + Tanmay Jain Profile Attribution */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          {/* AheadOfficial Blue Course Partner Card */}
-          <div
-            ref={aheadCardRef}
-            onMouseEnter={handleRevealOnHover}
-            onMouseLeave={handleHideOnLeave}
-            className="flex items-center gap-2.5 rounded-xl border border-[#26C6F9]/30 bg-[#0A1C4A]/70 px-3 py-2"
-          >
-            <a
-              href={AHEAD_COURSE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={showAheadBranding
-                ? "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#0B2E96] to-[#1342C6] hover:brightness-110 text-white text-xs font-semibold border border-[#26C6F9]/35 transition-all shrink-0"
-                : "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#172554] hover:bg-[#1e3a8a] text-white text-xs font-semibold border border-[#7DD3FC]/25 transition-all shrink-0"}
-              title="Computational Methods full video course"
-            >
-              {showAheadBranding ? (
-                <>
-                  <img
-                    src="/brand/ahead-icon.svg"
-                    alt="Ahead"
-                    className="w-4 h-4 rounded-xs shrink-0"
-                  />
-                  <span>Ahead</span>
-                </>
-              ) : (
-                <span>View course</span>
-              )}
-              <ExternalLink className="w-3 h-3 text-[#7DD3FC]" />
-            </a>
-
-            <div className="flex flex-col text-[11px] leading-tight min-w-[118px]">
-              <span className="text-slate-300 font-medium">{showAheadBranding ? "Full IPU Courses" : "Course discount"}</span>
-              <button
-                type="button"
-                onClick={handleCopyOrReveal}
-                title={
-                  couponCode
-                    ? `Click to copy discount code ${couponCode}`
-                    : 'Hover or click to reveal your discount code'
-                }
-                className="inline-flex items-center gap-1 font-mono font-bold text-[#7DD3FC] hover:text-white text-left mt-0.5 cursor-pointer"
-              >
-                {couponCode ? (
-                  <>
-                    <span>Code: {couponCode}</span>
-                    {copied ? (
-                      <Check className="w-3 h-3 text-emerald-400 shrink-0" />
-                    ) : (
-                      <Copy className="w-3 h-3 opacity-80 shrink-0" />
-                    )}
-                  </>
-                ) : (
-                  <span className="underline decoration-dotted underline-offset-2">
-                    Reveal Code
-                  </span>
-                )}
-              </button>
-            </div>
-          </div>
-
+        <div className="flex items-center">
           {/* Minimal creator attribution */}
           <a
             href="https://www.linkedin.com/in/tanmay-jain-dev/"
