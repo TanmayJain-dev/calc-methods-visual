@@ -154,14 +154,6 @@ body {
   background: var(--ink-muted);
 }
 
-@keyframes aheadSway {
-  0%, 100% {
-    transform: rotate(-2.5deg) translateY(0px);
-  }
-  50% {
-    transform: rotate(2.5deg) translateY(2px);
-  }
-}
 
 @keyframes vtOldMorphOut {
   from {
