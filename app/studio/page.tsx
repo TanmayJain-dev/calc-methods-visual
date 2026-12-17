@@ -572,8 +572,8 @@ function StudioWorkspace() {
                     </h2>
                   </div>
 
-                  {/* Compact Top Prev / Next Controls (desktop: offset left of larger hanging Ahead bubble) */}
-                  <div className="hidden lg:flex items-center gap-1.5 shrink-0 pt-0.5 lg:mr-16">
+                  {/* Compact Top Prev / Next Controls */}
+                  <div className="hidden lg:flex items-center gap-1.5 shrink-0 pt-0.5 ">
                     <button
                       type="button"
                       disabled={!prevTopic}
