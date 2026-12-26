@@ -151,7 +151,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-14 items-center">
             {/* Left: Headline + 4 Feature Bullets + Unmissable CTA */}
             <div className="lg:col-span-6 space-y-5 sm:space-y-6">
-              <p className="font-mono text-xs text-[var(--accent)] font-semibold uppercase tracking-wider">
+              <p className="font-mono text-xs text-[var(--accent)] font-semibold">
                 Computational Methods &middot; IPU Exam Prep
               </p>
 
@@ -185,7 +185,7 @@ export default function LandingPage() {
                 <Link
                   href="/studio"
                   onClick={(e) => handleEnterApp(e, '/studio')}
-                  className="group w-full sm:w-auto font-grotesk text-base sm:text-xl font-bold pl-5 sm:pl-9 pr-4 sm:pr-5 py-4 sm:py-5 rounded-2xl bg-gradient-to-r from-[#C2410C] via-[#D94E14] to-[#EA580C] dark:from-[#F97316] dark:via-[#FB923C] dark:to-[#F97316] text-white dark:text-[#0E0D0B] shadow-[0_16px_38px_rgba(194,65,12,0.34)] hover:shadow-[0_20px_48px_rgba(194,65,12,0.46)] ring-1 ring-white/25 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-between sm:justify-center gap-6 transition-all"
+                  className="group w-full sm:w-auto font-grotesk text-base sm:text-xl font-bold pl-5 sm:pl-9 pr-4 sm:pr-5 py-4 sm:py-5 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-ink)] shadow-[0_10px_24px_rgba(20,18,15,0.16)] active:scale-[0.98] inline-flex items-center justify-between sm:justify-center gap-6 transition-[background-color,transform,box-shadow] duration-150"
                 >
                   <span>Try It Hands-On</span>
                   <span className="w-10 h-10 rounded-xl bg-black/15 flex items-center justify-center group-hover:translate-x-1 transition-transform shrink-0">

@@ -8,7 +8,6 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Sparkles,
 } from 'lucide-react';
 
 export type CalcModelId =
@@ -890,14 +889,14 @@ export function CalculatorGuide({ topicId }: { topicId: string }) {
           </div>
 
           <p className="text-center text-[11px] font-mono text-[var(--ink-muted)]">
-            Tap the glowing key on the calculator to advance!
+            Tap the highlighted key on the calculator to advance
           </p>
         </div>
 
         {/* Right: Exam Shortcut, Model Output Note, Action Card & Key Sequence */}
         <div className="min-w-0 space-y-4">
           <div className="rounded-lg border border-[var(--accent)]/25 bg-[var(--accent-soft)] px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-[13px] text-[var(--ink-primary)]">
-            <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
+            <Cpu className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <div>
                 <strong className="font-semibold">Exam Shortcut:</strong> {workflow.examTrick}

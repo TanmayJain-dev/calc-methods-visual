@@ -10,7 +10,6 @@ import {
   ZoomIn,
   ZoomOut,
   Flame,
-  Sparkles,
   GitCompare,
   Move,
   Cpu,
@@ -1618,8 +1617,7 @@ export function InteractiveVisualizer({ topic, onSelectTopic }: InteractiveVisua
         {/* Method Recommender */}
         {topic.visualizerType === 'plot-root' && recommendations.recommendations.length > 0 && (
           <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-mono text-[11px] text-[var(--ink-muted)] flex items-center gap-1 mr-1">
-              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+            <span className="font-mono text-[11px] text-[var(--ink-muted)] mr-1">
               Solvable with:
             </span>
             {recommendations.recommendations.map((rec) => (

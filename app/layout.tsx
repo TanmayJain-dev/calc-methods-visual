@@ -66,7 +66,7 @@ const GOOGLE_VERIFICATION =
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "CalcMethods — Computational Methods (ES-201) Visual Studio & IPU PYQs",
+    default: "CalcMethods | Computational Methods (ES-201) Visual Studio & IPU PYQs",
     template: "%s | CalcMethods",
   },
   description:
@@ -106,15 +106,24 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: SITE_URL,
     siteName: "CalcMethods",
-    title: "CalcMethods — Computational Methods (ES-201) Visual Studio",
+    title: "CalcMethods | Computational Methods (ES-201) Visual Studio",
     description:
-      "Interactive numerical methods studio with visual convergence graphs, step-by-step hand calculations, 12 solved GGSIPU PYQs, notes, and practice exams. Built by Tanmay Jain.",
+      "Interactive numerical methods studio with visual convergence graphs, step tables, calculator guides, solved GGSIPU PYQs, notes, and Exam Marathon. Built by Tanmay Jain.",
+    images: [
+      {
+        url: `${SITE_URL}/og-image.png`,
+        width: 1200,
+        height: 630,
+        alt: "CalcMethods: Computational Methods (ES-201) Visual Studio by Tanmay Jain",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "CalcMethods — Computational Methods (ES-201) Visual Studio",
+    title: "CalcMethods | Computational Methods (ES-201) Visual Studio",
     description:
-      "Learn Computational Methods (ES-201) visually with interactive solvers, solved IPU PYQs & timed mock exams. Built by Tanmay Jain.",
+      "Learn Computational Methods (ES-201) visually with interactive graphs, calculator guides, solved IPU PYQs & Exam Marathon. Built by Tanmay Jain.",
+    images: [`${SITE_URL}/og-image.png`],
     creator: "Tanmay Jain",
   },
   verification: GOOGLE_VERIFICATION ? { google: GOOGLE_VERIFICATION } : undefined,
@@ -141,7 +150,7 @@ const STRUCTURED_DATA = {
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       name: "CalcMethods",
-      alternateName: "CalcMethods — Computational Methods (ES-201)",
+      alternateName: "CalcMethods | Computational Methods (ES-201)",
       url: SITE_URL,
       author: { "@id": `${SITE_URL}/#author` },
       creator: { "@id": `${SITE_URL}/#author` },

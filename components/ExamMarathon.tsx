@@ -16,7 +16,6 @@ import {
   Layers,
   ListChecks,
   PlayCircle,
-  Sparkles,
 } from 'lucide-react';
 import { TOPICS, type WorkedProblem } from '../lib/methodsData';
 import { TOPIC_GUIDES } from '../lib/topicGuides';
@@ -583,14 +582,14 @@ export function ExamMarathon({ onOpenPdf }: ExamMarathonProps) {
       <section className="rounded-2xl border border-[var(--border-main)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-[0.15em] text-[var(--accent)]">
-              <Flame className="w-3.5 h-3.5" /> ES-201 · 1–2 Day End-Sem Marathon
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[var(--accent)]">
+              <Flame className="w-3.5 h-3.5" /> ES-201 &middot; 1 to 2 day end-sem marathon
             </div>
             <h1 className="font-display text-2xl sm:text-3xl leading-tight text-[var(--ink-primary)]">
               Exam Marathon: Zero to Ready in 9 Stages
             </h1>
             <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              One connected path across all 4 units — exam definitions, formulas, solving steps, and all {END_TERM_QUESTIONS.length} end-term PYQs in clean note-ready cards.
+              One connected path across all 4 units: exam definitions, formulas, solving steps, and all {END_TERM_QUESTIONS.length} end-term PYQs in clean note-ready cards.
             </p>
           </div>
 
@@ -665,7 +664,7 @@ export function ExamMarathon({ onOpenPdf }: ExamMarathonProps) {
           <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-[var(--ink-primary)] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" /> Time-Boxed Study Plan
+                <Clock3 className="w-3.5 h-3.5 text-[var(--accent)]" /> Time-Boxed Study Plan
               </span>
               <div className="inline-flex rounded-lg border border-[var(--border-main)] bg-[var(--bg-elevated)] p-0.5">
                 <button
